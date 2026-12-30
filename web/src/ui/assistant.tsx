@@ -103,7 +103,7 @@ export function Assistant({ raised }: { raised: boolean }) {
           onKeyDown={(e) => e.key === 'Escape' && close()}
           className="fixed inset-x-0 bottom-0 z-40 flex h-[min(38rem,85dvh)] animate-rise flex-col rounded-t-panel border border-line bg-surface shadow-xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96 sm:rounded-panel"
         >
-          <header className="flex items-center justify-between border-b border-line py-2 pr-2 pl-4">
+          <div className="flex items-center justify-between border-b border-line py-2 pr-2 pl-4">
             <h2 className="font-semibold">Clinic assistant</h2>
             <button
               type="button"
@@ -113,7 +113,7 @@ export function Assistant({ raised }: { raised: boolean }) {
             >
               <X aria-hidden className="size-5" />
             </button>
-          </header>
+          </div>
           <div
             ref={log}
             role="log"

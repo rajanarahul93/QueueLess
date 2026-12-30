@@ -13,5 +13,7 @@ COPY web web
 RUN npm run build --workspace web
 
 FROM nginx:1.29-alpine
-COPY web/nginx.conf /etc/nginx/conf.d/default.conf
+# The image fills in ${API_RATE_PER_IP} when it starts.
+ENV API_RATE_PER_IP=300
+COPY web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/web/dist /usr/share/nginx/html

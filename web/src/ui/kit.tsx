@@ -7,6 +7,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
 import { Link, type LinkProps } from 'react-router';
 import { ApiError } from '../lib/api.ts';
@@ -114,6 +115,21 @@ export function Input({
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? `${id}-note` : undefined}
         className={`${CONTROL} ${className}`}
+        {...rest}
+      />
+    </Shell>
+  );
+}
+export function Textarea({ label, hint, error, ...rest }: FieldShell & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId();
+  return (
+    <Shell {...{ label, hint, error, id }}>
+      <textarea
+        id={id}
+        rows={3}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
+        className={`${CONTROL} py-2`}
         {...rest}
       />
     </Shell>

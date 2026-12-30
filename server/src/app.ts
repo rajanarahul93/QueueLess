@@ -2,7 +2,7 @@ import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import Fastify, { type FastifyError } from 'fastify';
+import Fastify, { type FastifyError, type FastifyRequest } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
   jsonSchemaTransform,
@@ -39,6 +39,14 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
             level: config.LOG_LEVEL,
             base: { instance: config.INSTANCE_ID },
             redact: ['req.headers.cookie', 'req.headers.authorization'],
+            serializers: {
+              // A walk-in's tracking link works like a password, so it must not reach the logs.
+              req: (req: FastifyRequest) => ({
+                method: req.method,
+                url: req.url.replace(/(\/track\/)[^/?]+/, '$1[hidden]'),
+                remoteAddress: req.ip,
+              }),
+            },
           },
     trustProxy: true, // Only nginx can reach the API, and it overwrites X-Forwarded-For.
     bodyLimit: 64 * 1024,

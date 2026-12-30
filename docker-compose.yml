@@ -71,6 +71,8 @@ services:
       context: .
       dockerfile: web/Dockerfile
     restart: unless-stopped
+    environment:
+      API_RATE_PER_IP: ${API_RATE_PER_IP:-300}
     ports:
       - '${APP_PORT:-8088}:80'
     depends_on:
