@@ -1,0 +1,125 @@
+import cookie from '@fastify/cookie';
+import helmet from '@fastify/helmet';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import Fastify, { type FastifyError } from 'fastify';
+import {
+  hasZodFastifySchemaValidationErrors,
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import { randomUUID } from 'node:crypto';
+import type { Config } from './config.ts';
+import { GUEST, type AppContext } from './core/context.ts';
+import { hashToken } from './core/crypto.ts';
+import { AppError, forbidden, fromDatabase } from './core/errors.ts';
+import { createDb } from './db/pool.ts';
+import { accountRoutes } from './modules/accounts/routes.ts';
+import { findSessionUser } from './modules/auth/repo.ts';
+import { authRoutes, SESSION_COOKIE } from './modules/auth/routes.ts';
+import { settingsRoutes } from './modules/settings/routes.ts';
+
+export async function buildApp(config: Config, clock: () => Date = () => new Date()) {
+  const { pool, db } = createDb(config.DATABASE_URL, config.DB_POOL_MAX);
+  const app = Fastify({
+    logger:
+      config.LOG_LEVEL === 'silent'
+        ? false
+        : {
+            level: config.LOG_LEVEL,
+            base: { instance: config.INSTANCE_ID },
+            redact: ['req.headers.cookie', 'req.headers.authorization'],
+          },
+    trustProxy: true, // Only nginx can reach the API, and it overwrites X-Forwarded-For.
+    bodyLimit: 64 * 1024,
+    genReqId: () => randomUUID(),
+  }).withTypeProvider<ZodTypeProvider>();
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  pool.on('error', (error) => app.log.error({ err: error }, 'idle database connection failed'));
+
+  const ctx: AppContext = { config, db, pool, clock, log: app.log };
+
+  await app.register(cookie);
+  await app.register(helmet, {
+    contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+    strictTransportSecurity: config.PUBLIC_URL.startsWith('https://'),
+  });
+  await app.register(swagger, {
+    openapi: {
+      info: { title: 'QueueLess API', version: '1.0.0', description: 'Live queue and appointments for clinics.' },
+    },
+    transform: jsonSchemaTransform,
+  });
+  await app.register(swaggerUi, { routePrefix: '/api/docs' });
+
+  app.decorateRequest('actor');
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('X-Request-Id', req.id).header('X-Instance', config.INSTANCE_ID);
+    if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+    req.actor = GUEST;
+    // SameSite=Lax plus this same-origin check blocks cross-site writes and WebSocket hijacking.
+    const { origin } = req.headers;
+    const unsafe = !['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.headers.upgrade !== undefined;
+    if (unsafe && origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host)) {
+      throw forbidden('This request came from another site.');
+    }
+    const token = req.cookies[SESSION_COOKIE];
+    if (!token) return;
+    const user = await findSessionUser(db, hashToken(token), clock());
+    if (user) req.actor = { id: user.id, role: user.role, name: user.full_name };
+  });
+
+  app.setErrorHandler((error: FastifyError, req, reply) => {
+    if (hasZodFastifySchemaValidationErrors(error)) {
+      const details = error.validation.map((v) => ({
+        field: v.instancePath.replace(/^\//, '').replaceAll('/', '.'),
+        message: v.message ?? 'Invalid value',
+      }));
+      return reply
+        .code(400)
+        .send({ error: { code: 'invalid_input', message: details[0]?.message ?? 'Check the form.', details } });
+    }
+    const known = error instanceof AppError ? error : fromDatabase(error);
+    if (known) {
+      if (known.status === 429)
+        reply.header('Retry-After', String((known.details as { retryAfter: number }).retryAfter));
+      return reply
+        .code(known.status)
+        .send({ error: { code: known.code, message: known.message, details: known.details } });
+    }
+    if (error.statusCode && error.statusCode < 500) {
+      return reply.code(error.statusCode).send({ error: { code: 'bad_request', message: error.message } });
+    }
+    req.log.error({ err: error }, 'request failed');
+    return reply
+      .code(500)
+      .send({ error: { code: 'internal', message: 'Something went wrong on our side. Please try again.' } });
+  });
+  app.setNotFoundHandler((_req, reply) =>
+    reply.code(404).send({ error: { code: 'not_found', message: 'That address does not exist.' } }),
+  );
+
+  // Liveness says the process responds. Readiness also needs the database.
+  app.get('/health/live', { schema: { hide: true } }, () => ({ status: 'ok' }));
+  app.get('/health/ready', { schema: { hide: true } }, async (req, reply) => {
+    try {
+      await pool.query('SELECT 1');
+      return { status: 'ok' };
+    } catch (error) {
+      req.log.error({ err: error }, 'readiness check failed');
+      return reply.code(503).send({ status: 'unavailable' });
+    }
+  });
+
+  authRoutes(app, ctx);
+  accountRoutes(app, ctx);
+  settingsRoutes(app, ctx);
+
+  app.addHook('onClose', async () => {
+    await db.destroy(); // Also ends the pool.
+  });
+  return { app, ctx };
+}

@@ -1,0 +1,88 @@
+name: queueless-clinic
+
+x-api: &api
+  image: queueless-clinic-api
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 15s
+  environment: &api-env
+    APP_ENV: ${APP_ENV:-demo}
+    APP_SECRET: ${APP_SECRET:-local-development-secret-change-me-please}
+    PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8088}
+    DATABASE_URL: postgres://queueless:${DB_PASSWORD:-queueless}@db:5432/queueless
+    DB_POOL_MAX: 10
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  healthcheck:
+    test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/health/ready']
+    interval: 5s
+    timeout: 3s
+    retries: 10
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: queueless
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-queueless}
+      POSTGRES_DB: queueless
+    ports:
+      - '127.0.0.1:${DB_PORT:-5434}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U queueless']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Applies migrations, then adds demo data to an empty database when APP_ENV is demo.
+  migrate:
+    <<: *api
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: 'no'
+    command: ['node', 'server/src/db/setup-cli.ts']
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  api1:
+    <<: *api
+    environment:
+      <<: *api-env
+      INSTANCE_ID: api1
+
+  api2:
+    <<: *api
+    environment:
+      <<: *api-env
+      INSTANCE_ID: api2
+
+  web:
+    image: queueless-clinic-web
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '${APP_PORT:-8088}:80'
+    depends_on:
+      api1:
+        condition: service_healthy
+      api2:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1/health/ready']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:

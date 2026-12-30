@@ -13,7 +13,28 @@
     "web"
   ],
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "autocannon": "^9.0.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env server/src/db/setup-cli.ts && (node --env-file-if-exists=.env --watch server/src/main.ts & npm run dev -w web)",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc -p server && tsc -p web",
+    "build": "npm run build -w web",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "check": "npm run lint && npm run typecheck && npm run build && npm test"
   }
 }
