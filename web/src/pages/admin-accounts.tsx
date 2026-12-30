@@ -255,6 +255,16 @@ export function AdminStaff() {
 
 const words = (value: string) => value.replace(/[._]/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
+const CHANGES: Record<string, string> = {
+  'queue.waiting': 'Joined the queue',
+  'queue.called': 'Called in',
+  'queue.in_consultation': 'Consultation started',
+  'queue.completed': 'Consultation finished',
+  'queue.no_show': 'Marked as no-show',
+  'queue.left': 'Left the queue',
+  'queue.moved': 'Moved in the queue',
+};
+
 export function AdminAudit() {
   const tz = useTimezone();
   const log = useInfiniteQuery({
@@ -297,7 +307,7 @@ export function AdminAudit() {
                       {e.actorName}
                       <span className="block text-muted">{words(e.actorRole)}</span>
                     </td>
-                    <td className="py-2.5 pr-4">{words(e.action)}</td>
+                    <td className="py-2.5 pr-4">{CHANGES[e.action] ?? words(e.action)}</td>
                     <td className="py-2.5 pr-4">
                       {e.toStatus
                         ? `${e.fromStatus ? `${words(e.fromStatus)} → ` : ''}${words(e.toStatus)}`

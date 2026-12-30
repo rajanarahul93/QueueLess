@@ -79,7 +79,7 @@ function WeeklyEditor({
               <div className="flex flex-col gap-2">
                 {mine.length === 0 && <span className="text-muted sm:pt-2.5">Not working</span>}
                 {mine.map((r) => (
-                  <div key={r.key} className="flex items-center gap-2">
+                  <div key={r.key} className="flex items-center gap-2 [&_input]:w-33 max-sm:gap-1.5">
                     <input
                       type="time"
                       required

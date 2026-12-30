@@ -7,9 +7,11 @@
 - **Milestone 4:** wait-time engine with measured error, wait ranges, in-app notifications, maintenance job.
 - **Milestone 5:** chatbot with typo tolerance, dates and times, confirmed changes, clinic questions and emergency warnings.
 - **Milestone 6:** admin overview (waits, no-shows, peak hours) and live waiting-room display with check-in code.
+- **Milestone 7:** accessibility checks on every page, whole-API permission test, load test, production configuration, CI workflow, documentation.
 
 ## Next
-- **Milestone 7:** polish, performance, security, documentation and final verification.
+Ideas, not commitments: SMS or WhatsApp alerts, support for several clinics, a pilot with real consultation times.
 
 ## Known issues
-- None.
+- Browser tests need at least an hour left in the clinic's day (India time), because they book visits for today.
+- The CI workflow has not run on GitHub, because the repository is local only. Its commands pass locally.

@@ -12,7 +12,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { HOME, useClinic, useLogout, useSession } from '../lib/session.ts';
 import { Assistant } from './assistant.tsx';
@@ -155,6 +155,12 @@ export function PatientLayout({ extras }: { extras?: ReactNode }) {
 export function StaffLayout({ role, extras }: { role: Exclude<Role, 'patient'>; extras?: ReactNode }) {
   const { data: user } = useSession();
   const clinic = useClinic();
+  const { pathname } = useLocation();
+  const tabs = useRef<HTMLElement>(null);
+  // On a phone the tabs scroll sideways, so bring the current one into view.
+  useEffect(() => {
+    tabs.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [pathname]);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
       <SkipLink />
@@ -166,7 +172,7 @@ export function StaffLayout({ role, extras }: { role: Exclude<Role, 'patient'>; 
             <LogoutButton light />
           </div>
         </div>
-        <nav aria-label="Main" className="flex gap-1 overflow-x-auto lg:flex-col">
+        <nav ref={tabs} aria-label="Main" className="flex gap-1 overflow-x-auto lg:flex-col">
           {NAV[role].map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
