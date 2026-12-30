@@ -32,5 +32,5 @@ export const HOME: Record<Role, string> = {
   patient: '/visits',
   receptionist: '/reception',
   doctor: '/consulting',
-  admin: '/admin/doctors',
+  admin: '/admin',
 };

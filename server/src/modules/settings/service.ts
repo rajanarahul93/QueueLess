@@ -1,6 +1,7 @@
 import type { Settings } from '@queueless/shared';
 import type { Op } from '../../core/context.ts';
 import { audit } from '../../core/audit.ts';
+import { publish } from '../../core/events.ts';
 import type { Db } from '../../db/types.ts';
 
 const COLUMNS = {
@@ -35,5 +36,6 @@ export async function updateSettings(op: Op, input: Settings): Promise<Settings>
   await op.db.updateTable('clinic_settings').set(values).execute();
   const changed = (Object.keys(COLUMNS) as (keyof Settings)[]).filter((key) => before[key] !== input[key]);
   await audit(op, { action: 'settings.updated', entityType: 'settings', entityId: '1', details: { changed } });
+  await publish(op.db, { event: { type: 'settings' } });
   return input;
 }

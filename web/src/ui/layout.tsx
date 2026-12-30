@@ -2,6 +2,7 @@ import type { Role } from '@queueless/shared';
 import {
   CalendarClock,
   CalendarPlus,
+  ChartColumn,
   ClipboardList,
   LogOut,
   ScrollText,
@@ -33,6 +34,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/schedule', label: 'My schedule', icon: CalendarClock },
   ],
   admin: [
+    { to: '/admin', label: 'Overview', icon: ChartColumn },
     { to: '/admin/doctors', label: 'Doctors', icon: Stethoscope },
     { to: '/admin/staff', label: 'Staff and patients', icon: Users },
     { to: '/admin/settings', label: 'Clinic settings', icon: Settings },
