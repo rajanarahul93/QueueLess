@@ -14,6 +14,7 @@ import {
 import type { ReactNode } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { HOME, useClinic, useLogout, useSession } from '../lib/session.ts';
+import { Assistant } from './assistant.tsx';
 import { Button, ErrorState, LinkButton, Loading } from './kit.tsx';
 
 interface NavItem {
@@ -143,6 +144,7 @@ export function PatientLayout({ extras }: { extras?: ReactNode }) {
           ))}
         </nav>
       )}
+      {(user === null || user?.role === 'patient') && <Assistant key={user?.id ?? 'guest'} raised={nav.length > 0} />}
     </div>
   );
 }
