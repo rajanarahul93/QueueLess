@@ -1,5 +1,5 @@
-import type { Settings } from '@queueless/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { DisplayLink, Settings } from '@queueless/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.ts';
 import { useClinic } from '../lib/session.ts';
 import { Button, ErrorState, fieldError, FormError, formValues, Input, Loading, PageTitle, Panel } from '../ui/kit.tsx';
@@ -79,6 +79,46 @@ export function AdminSettings() {
           </Button>
         </form>
       )}
+      <DisplayPanel />
     </>
+  );
+}
+
+function DisplayPanel() {
+  const client = useQueryClient();
+  const link = useQuery({ queryKey: ['display-link'], queryFn: () => api.get<DisplayLink>('/api/display/link') });
+  const replace = useMutation({
+    mutationFn: () => api.post<DisplayLink>('/api/display/link'),
+    onSuccess: (next) => {
+      client.setQueryData(['display-link'], next);
+      toast('New link created. Open it on the waiting-room screen.');
+    },
+  });
+  return (
+    <Panel title="Waiting-room display" className="mt-6">
+      <p className="max-w-prose text-muted">
+        Open this link on the waiting-room screen. It shows tokens, never names, and the check-in code. If the link gets
+        out, replace it and the old one stops showing the code.
+      </p>
+      {link.isError ? (
+        <ErrorState error={link.error} retry={() => void link.refetch()} />
+      ) : (
+        <p className="mt-3 min-h-6 text-sm break-all">{link.data?.url}</p>
+      )}
+      <FormError error={replace.error} />
+      <div className="mt-4 flex flex-wrap gap-3">
+        <a
+          href={link.data?.url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center rounded-control bg-brand-600 px-4 font-medium text-white hover:bg-brand-700"
+        >
+          Open display
+        </a>
+        <Button variant="secondary" busy={replace.isPending} onClick={() => replace.mutate()}>
+          Replace link
+        </Button>
+      </div>
+    </Panel>
   );
 }

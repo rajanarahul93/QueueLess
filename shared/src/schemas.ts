@@ -264,6 +264,8 @@ export const DisplayBoard = z.object({
   ),
 });
 export type DisplayBoard = z.infer<typeof DisplayBoard>;
+export const DisplayLink = z.object({ url: z.string() });
+export type DisplayLink = z.infer<typeof DisplayLink>;
 
 // ---- Notifications ----
 export const Notification = z.object({

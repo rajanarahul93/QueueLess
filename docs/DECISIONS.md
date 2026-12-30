@@ -177,3 +177,17 @@ Before anything else, a message that may describe an emergency gets the emergenc
 
 ### What is kept
 Only the conversation's current details, for 30 minutes. Typed text is never stored or logged.
+
+## Analytics and waiting-room display
+
+### Figures are calculated on request
+The overview runs five indexed queries over the chosen period.
+- **Rejected:** summary tables and nightly jobs. They add a second copy of the truth, and one clinic's data does not need them. Several clinics or years of history would.
+- **Definitions:** a wait runs from check-in to being called. The no-show rate counts only visits with a known outcome. Visits closed by the system overnight are left out of every duration.
+
+### The display shows tokens only
+Names never leave the server for this page, so no change to the screen can reveal them.
+
+### The check-in code needs the clinic's own link
+Anyone can open the board, but the check-in code is included only when the page sends the display key. The key sits after the `#` in the link, so it does not appear in server logs. An admin can replace it.
+- **Rejected:** a login on the television, which would leave a staff session open in a public room.

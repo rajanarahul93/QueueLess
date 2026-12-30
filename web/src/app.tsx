@@ -22,6 +22,8 @@ const Consulting = lazy(() => import('./pages/consulting.tsx').then((m) => ({ de
 const Reception = lazy(() => import('./pages/reception.tsx').then((m) => ({ default: m.Reception })));
 const MySchedule = lazy(() => import('./pages/schedule.tsx').then((m) => ({ default: m.MySchedule })));
 const AdminAudit = lazy(() => import('./pages/admin-accounts.tsx').then((m) => ({ default: m.AdminAudit })));
+const AdminOverview = lazy(() => import('./pages/admin-overview.tsx').then((m) => ({ default: m.AdminOverview })));
+const Display = lazy(() => import('./pages/display.tsx').then((m) => ({ default: m.Display })));
 const AdminSettings = lazy(() => import('./pages/admin-settings.tsx').then((m) => ({ default: m.AdminSettings })));
 
 export function App() {
@@ -38,6 +40,7 @@ export function App() {
         }
       >
         <Routes>
+          <Route path="display" element={<Display />} />
           <Route element={<PatientLayout extras={<NotificationBell />} />}>
             <Route index element={<Home />} />
             <Route path="login" element={<Login />} />
@@ -90,6 +93,7 @@ export function App() {
               </RequireRole>
             }
           >
+            <Route path="admin" element={<AdminOverview />} />
             <Route path="admin/doctors" element={<AdminDoctors />} />
             <Route path="admin/doctors/:id" element={<AdminDoctorSchedule />} />
             <Route path="admin/staff" element={<AdminStaff />} />
