@@ -1,5 +1,15 @@
 import type { Role } from '@queueless/shared';
-import { LogOut, ScrollText, Settings, Users, type LucideIcon } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarPlus,
+  LogOut,
+  ScrollText,
+  Settings,
+  Stethoscope,
+  Ticket,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { HOME, useClinic, useLogout, useSession } from '../lib/session.ts';
@@ -11,10 +21,14 @@ interface NavItem {
   icon: LucideIcon;
 }
 const NAV: Record<Role, NavItem[]> = {
-  patient: [],
+  patient: [
+    { to: '/visits', label: 'My visits', icon: Ticket },
+    { to: '/doctors', label: 'Book', icon: CalendarPlus },
+  ],
   receptionist: [],
-  doctor: [],
+  doctor: [{ to: '/schedule', label: 'My schedule', icon: CalendarClock }],
   admin: [
+    { to: '/admin/doctors', label: 'Doctors', icon: Stethoscope },
     { to: '/admin/staff', label: 'Staff and patients', icon: Users },
     { to: '/admin/settings', label: 'Clinic settings', icon: Settings },
     { to: '/admin/audit', label: 'Audit log', icon: ScrollText },

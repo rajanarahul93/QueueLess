@@ -19,6 +19,9 @@ export function Home() {
         ) : (
           <LinkButton to="/signup">Create an account</LinkButton>
         )}
+        <LinkButton to="/doctors" variant="secondary">
+          See doctors and times
+        </LinkButton>
       </div>
     </section>
   );

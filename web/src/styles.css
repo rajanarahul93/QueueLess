@@ -65,6 +65,10 @@
     text-wrap: balance;
     letter-spacing: -0.015em;
   }
+  /* Browsers give fieldsets min-width: min-content, which breaks scrolling children. */
+  fieldset {
+    min-width: 0;
+  }
   button:not(:disabled),
   summary {
     cursor: pointer;
