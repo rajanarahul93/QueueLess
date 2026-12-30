@@ -62,6 +62,7 @@ export const deleteExpired = (ctx: AppContext) =>
   exclusive(ctx, 2, async (op) => {
     const dayAgo = new Date(op.now.getTime() - 86_400_000);
     await op.db.deleteFrom('sessions').where('expires_at', '<', op.now).execute();
+    await op.db.deleteFrom('chat_sessions').where('expires_at', '<', op.now).execute();
     await op.db.deleteFrom('password_resets').where('expires_at', '<', op.now).execute();
     await op.db.deleteFrom('rate_limits').where('window_start', '<', dayAgo).execute();
     await op.db.deleteFrom('idempotency_keys').where('created_at', '<', dayAgo).execute();

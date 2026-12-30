@@ -157,3 +157,23 @@ Each queue change recalculates estimates and saves any notifications in the same
 ### Background work uses a timer and PostgreSQL locks
 Once a minute an instance rechecks estimates, closes visits left open on earlier days and deletes expired rows.
 - **Rejected:** a job queue. Every task is safe to repeat and nothing needs retry history.
+
+## Chatbot
+
+### Rules and word scores, no AI service
+Each message is corrected for typos, scored against word lists for every intent, and searched for doctors, dates and times.
+- **Why:** it is free, private, instant and predictable, and any wrong answer can be traced to a rule and fixed with a test.
+- **Trade-off:** it only understands its own subject and phrasings close to the ones it knows. When unsure it offers buttons instead of guessing.
+- **Typo correction is cautious.** The first letter must match, short words need an exact match, and a list of real words is never corrected, so "I want" does not become "I wait".
+
+### The next step is calculated, not stored
+The conversation keeps only what is known (flow, visit, doctor, day, time). One pure function works out what to ask next, so the step cannot disagree with the data, and patients can give details in any order or all at once.
+
+### Changes go through the same services as the website
+The chatbot has no booking logic of its own, so permissions, limits and the double-booking constraint all apply. Every change needs a yes to a question showing the full date. A row lock on the conversation makes a repeated "yes" harmless, and a savepoint lets the conversation continue after a failed change.
+
+### Urgent symptoms are checked first
+Before anything else, a message that may describe an emergency gets the emergency number, and any pending change is dropped. The word list prefers false alarms to missed ones, but it is a word list and cannot recognise every emergency.
+
+### What is kept
+Only the conversation's current details, for 30 minutes. Typed text is never stored or logged.
