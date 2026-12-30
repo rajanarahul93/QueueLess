@@ -17,8 +17,10 @@ import { hashToken } from './core/crypto.ts';
 import { AppError, forbidden, fromDatabase } from './core/errors.ts';
 import { createDb } from './db/pool.ts';
 import { accountRoutes } from './modules/accounts/routes.ts';
+import { appointmentRoutes } from './modules/appointments/routes.ts';
 import { findSessionUser } from './modules/auth/repo.ts';
 import { authRoutes, SESSION_COOKIE } from './modules/auth/routes.ts';
+import { doctorRoutes } from './modules/doctors/routes.ts';
 import { settingsRoutes } from './modules/settings/routes.ts';
 
 export async function buildApp(config: Config, clock: () => Date = () => new Date()) {
@@ -117,6 +119,8 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
   authRoutes(app, ctx);
   accountRoutes(app, ctx);
   settingsRoutes(app, ctx);
+  doctorRoutes(app, ctx);
+  appointmentRoutes(app, ctx);
 
   app.addHook('onClose', async () => {
     await db.destroy(); // Also ends the pool.

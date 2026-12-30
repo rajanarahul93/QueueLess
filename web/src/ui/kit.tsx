@@ -148,7 +148,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`rounded-panel border border-line bg-surface p-5 ${className}`}>
+    <section className={`min-w-0 rounded-panel border border-line bg-surface p-5 ${className}`}>
       {title && (
         <header className="mb-4 flex min-h-9 flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">{title}</h2>

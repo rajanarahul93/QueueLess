@@ -88,3 +88,29 @@ export async function createHarness(start = '2027-01-04T03:30:00Z') {
   };
 }
 export type Harness = Awaited<ReturnType<typeof createHarness>>;
+
+let prefix = 0;
+/** A doctor working every day from 09:00 to 17:00 clinic time with 15-minute slots. */
+export async function addDoctor(h: Harness, options: { slotMinutes?: number; name?: string } = {}) {
+  const doctor = await h.user('doctor', options.name);
+  const tokenPrefix = String.fromCharCode(65 + (prefix++ % 26));
+  await h.ctx.db
+    .insertInto('doctors')
+    .values({
+      id: doctor.id,
+      specialty: 'General medicine',
+      bio: '',
+      room: `Room ${tokenPrefix}`,
+      token_prefix: tokenPrefix,
+      slot_minutes: options.slotMinutes ?? 15,
+      fee_inr: 500,
+    })
+    .execute();
+  await h.ctx.db
+    .insertInto('availability_rules')
+    .values(
+      [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ doctor_id: doctor.id, weekday, start_minute: 540, end_minute: 1020 })),
+    )
+    .execute();
+  return { ...doctor, tokenPrefix };
+}

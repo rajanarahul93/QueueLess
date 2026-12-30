@@ -57,3 +57,26 @@ The client sends one `Idempotency-Key` per user action and reuses it on retries.
 
 ### Append-only audit log
 Entries are written in the same transaction as the change. A database trigger rejects updates and deletes.
+
+## Booking
+
+### Double booking is stopped by the database
+A PostgreSQL exclusion constraint refuses any two active appointments for one doctor whose times overlap. A second one stops a patient being in two places at once, and a partial unique index limits a patient to one visit per doctor per day.
+- **Why:** application checks can race, but a constraint cannot.
+- **Rejected:** a unique index on `(doctor_id, start_at)`. It misses partial overlaps, for example after a doctor changes slot length.
+
+### Bookings also lock the doctor row
+Each booking locks the patient, then the doctor, always in that order.
+- **Why:** racing inserts against an exclusion constraint can deadlock and return an unhelpful error. Taking turns gives every loser a clear "slot taken" message, and stops a break being added while a slot under it is booked.
+- **Trade-off:** bookings for one doctor run one at a time. Each takes milliseconds.
+- **Rejected:** serializable isolation, which would need retry logic around every transaction.
+
+### Slots are calculated, not stored
+Free slots come from weekly hours, one-off changes and existing bookings.
+- **Rejected:** a table of pre-generated slots, which must be rebuilt whenever hours change.
+
+### Weekly hours use wall-clock time, everything else uses UTC
+"Every Monday at 9 am" is stored as minutes after midnight and converted using the clinic's timezone. Tests cover a daylight-saving change even though India has none.
+
+### Schedule changes never cancel a visit silently
+A break over existing bookings is refused with a list of affected patients. If the doctor confirms, those visits stay booked, are flagged for reception, and the patient can move them even after the usual cutoff.

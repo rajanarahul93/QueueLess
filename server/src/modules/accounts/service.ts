@@ -41,6 +41,7 @@ export async function updateUser(
   if (userId === op.actor.id && !input.isActive) {
     throw conflict('self_deactivate', 'You cannot deactivate your own account.');
   }
+  if (!input.isActive) await requireNoUpcoming(op, userId);
   const row = await op.db
     .updateTable('users')
     .set({ full_name: input.fullName, is_active: input.isActive, ...(input.phone ? { phone: input.phone } : {}) })
@@ -56,6 +57,22 @@ export async function updateUser(
     details: { isActive: input.isActive },
   });
   return authRepo.toUser(row);
+}
+
+/** Switching off a doctor or patient must not strand visits that are already booked. */
+async function requireNoUpcoming(op: Op, userId: string): Promise<void> {
+  // Same lock as booking, so a visit cannot be added while the account is being switched off.
+  await op.db.selectFrom('users').select('id').where('id', '=', userId).forNoKeyUpdate().execute();
+  await op.db.selectFrom('doctors').select('id').where('id', '=', userId).forNoKeyUpdate().execute();
+  const open = await op.db
+    .selectFrom('appointments')
+    .select('id')
+    .where((eb) => eb.or([eb('doctor_id', '=', userId), eb('patient_id', '=', userId)]))
+    .where('status', '=', 'booked')
+    .where('start_at', '>', op.now)
+    .limit(1)
+    .executeTakeFirst();
+  if (open) throw conflict('has_bookings', 'This person has upcoming visits. Move or cancel them first.');
 }
 
 export async function issueResetLink(op: Op, userId: string): Promise<ResetLink> {
