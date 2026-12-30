@@ -3,9 +3,10 @@
 ## Done
 - **Milestone 1:** project setup, database migrations, accounts, sessions, roles, audit log, clinic settings, Docker Compose with two API instances.
 - **Milestone 2:** doctors, weekly hours, breaks, slot calculation, booking, rescheduling and cancelling, with a 100-request concurrency test.
+- **Milestone 3:** queue rules, check-in, walk-ins, emergencies, reordering, no-shows, live updates across instances, reception and doctor screens, patient ticket, demo data, browser tests.
 
 ## Next
-- **Milestone 3:** live queue and staff screens.
+- **Milestone 4:** wait-time engine and notifications.
 
 ## Known issues
 - None.

@@ -2,6 +2,7 @@ import type { Role } from '@queueless/shared';
 import {
   CalendarClock,
   CalendarPlus,
+  ClipboardList,
   LogOut,
   ScrollText,
   Settings,
@@ -25,8 +26,11 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/visits', label: 'My visits', icon: Ticket },
     { to: '/doctors', label: 'Book', icon: CalendarPlus },
   ],
-  receptionist: [],
-  doctor: [{ to: '/schedule', label: 'My schedule', icon: CalendarClock }],
+  receptionist: [{ to: '/reception', label: 'Queue', icon: ClipboardList }],
+  doctor: [
+    { to: '/consulting', label: 'Consulting', icon: Stethoscope },
+    { to: '/schedule', label: 'My schedule', icon: CalendarClock },
+  ],
   admin: [
     { to: '/admin/doctors', label: 'Doctors', icon: Stethoscope },
     { to: '/admin/staff', label: 'Staff and patients', icon: Users },
@@ -202,7 +206,8 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
       </div>
     );
   }
-  if (!session.data) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (!session.data)
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />;
   if (session.data.role !== role) return <NoAccess home={HOME[session.data.role]} />;
   return children;
 }

@@ -16,7 +16,9 @@ import {
   PageTitle,
   Panel,
 } from '../ui/kit.tsx';
+import { TicketCard } from '../ui/ticket.tsx';
 import { toast } from '../ui/toast.tsx';
+import { useMyTracking } from './patient-live.tsx';
 
 const STATUS: Record<AppointmentStatus, { label: string; tone: 'neutral' | 'brand' | 'good' | 'danger' }> = {
   booked: { label: 'Booked', tone: 'brand' },
@@ -62,14 +64,24 @@ export function Visits() {
   const tz = useTimezone();
   const clinic = useClinic();
   const visits = useQuery({ queryKey: ['visits'], queryFn: () => api.get<Appointment[]>('/api/appointments/mine') });
+  const tracking = useMyTracking();
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
   if (visits.isPending) return <Loading />;
   if (visits.isError) return <ErrorState error={visits.error} retry={() => void visits.refetch()} />;
   const upcoming = visits.data.filter((v) => v.status === 'booked').reverse();
   const past = visits.data.filter((v) => v.status !== 'booked' && v.status !== 'checked_in');
+  const live =
+    tracking.data?.filter((t) => ['waiting', 'called', 'in_consultation', 'no_show'].includes(t.status)) ?? [];
   return (
     <>
       <PageTitle title="My visits" action={<LinkButton to="/doctors">Book a visit</LinkButton>} />
+      {live.length > 0 && (
+        <div className="mb-8 flex flex-wrap justify-center gap-6">
+          {live.map((t) => (
+            <TicketCard key={t.entryId} tracking={t} />
+          ))}
+        </div>
+      )}
       <div className="flex flex-col gap-6">
         <section aria-labelledby="upcoming">
           <h2 id="upcoming" className="mb-3 text-lg font-semibold">
@@ -115,7 +127,8 @@ export function Visits() {
           )}
           {upcoming.length > 0 && clinic.data && (
             <p className="mt-3 text-sm text-muted">
-              You can move or cancel up to {clinic.data.cancelCutoffMinutes} minutes before. {clinic.data.whatToBring}
+              When you arrive, scan the code on the waiting-room screen to check in. You can move or cancel up to{' '}
+              {clinic.data.cancelCutoffMinutes} minutes before. {clinic.data.whatToBring}
             </p>
           )}
         </section>

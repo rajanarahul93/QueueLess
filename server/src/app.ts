@@ -21,7 +21,9 @@ import { appointmentRoutes } from './modules/appointments/routes.ts';
 import { findSessionUser } from './modules/auth/repo.ts';
 import { authRoutes, SESSION_COOKIE } from './modules/auth/routes.ts';
 import { doctorRoutes } from './modules/doctors/routes.ts';
+import { queueRoutes } from './modules/queue/routes.ts';
 import { settingsRoutes } from './modules/settings/routes.ts';
+import { liveUpdates } from './realtime/live.ts';
 
 export async function buildApp(config: Config, clock: () => Date = () => new Date()) {
   const { pool, db } = createDb(config.DATABASE_URL, config.DB_POOL_MAX);
@@ -75,6 +77,9 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
   });
 
   app.setErrorHandler((error: FastifyError, req, reply) => {
+    // Node hands over the socket on an upgrade request, so a refused one must be closed here.
+    // Otherwise it stays open and blocks graceful shutdown.
+    if (req.headers.upgrade) reply.raw.once('finish', () => req.raw.socket.destroySoon());
     if (hasZodFastifySchemaValidationErrors(error)) {
       const details = error.validation.map((v) => ({
         field: v.instancePath.replace(/^\//, '').replaceAll('/', '.'),
@@ -121,6 +126,8 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
   settingsRoutes(app, ctx);
   doctorRoutes(app, ctx);
   appointmentRoutes(app, ctx);
+  queueRoutes(app, ctx);
+  await liveUpdates(app, ctx);
 
   app.addHook('onClose', async () => {
     await db.destroy(); // Also ends the pool.

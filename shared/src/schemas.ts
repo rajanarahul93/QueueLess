@@ -211,7 +211,9 @@ export const WalkInBody = z.object({
   reason: visitReason,
   emergencyReason: z.string().trim().max(200).default(''),
 });
-export const WalkInResult = z.object({ entry: QueueEntry, trackingUrl: z.string() });
+export const TrackingLink = z.object({ url: z.string(), qr: z.string() });
+export type TrackingLink = z.infer<typeof TrackingLink>;
+export const WalkInResult = z.object({ entry: QueueEntry, tracking: TrackingLink });
 export type WalkInResult = z.infer<typeof WalkInResult>;
 export const MoveBody = z.object({
   /** Place the entry immediately before this one; null moves it to the end. */
@@ -330,6 +332,7 @@ export type AuditEntry = z.infer<typeof AuditEntry>;
 /** Live messages only say what changed. Clients refetch over the authorised REST API. */
 export type LiveEvent =
   | { type: 'hello'; userId: string | null }
+  | { type: 'ping' }
   | { type: 'resync' }
   | { type: 'queue'; doctorId: string; version: number }
   | { type: 'appointments'; doctorId: string }

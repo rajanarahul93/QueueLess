@@ -17,7 +17,7 @@ export default defineConfig({
           include: ['server/test/integration/**/*.test.ts'],
           globalSetup: ['server/test/global-setup.ts'],
           testTimeout: 20_000,
-          hookTimeout: 30_000,
+          hookTimeout: 10_000,
           maxWorkers: 4,
         },
       },

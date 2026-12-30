@@ -30,7 +30,7 @@
     "dev": "node --env-file-if-exists=.env server/src/db/setup-cli.ts && (node --env-file-if-exists=.env --watch server/src/main.ts & npm run dev -w web)",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "tsc -p server && tsc -p web",
+    "typecheck": "tsc -p server && tsc -p web && tsc -p e2e",
     "build": "npm run build -w web",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
