@@ -20,6 +20,8 @@ import type { QueueEntriesTable } from '../../db/types.ts';
 import { listAppointments, lockAppointment } from '../appointments/repo.ts';
 import { setAppointmentStatus } from '../appointments/service.ts';
 import { listDoctors } from '../doctors/repo.ts';
+import { addEstimates } from '../estimates/service.ts';
+import { notifyQueue } from '../notifications/service.ts';
 import { getSettings } from '../settings/service.ts';
 import * as repo from './repo.ts';
 import { compareQueue, effectiveTime, reorder } from './rules.ts';
@@ -43,8 +45,20 @@ async function changeQueue<T>(
   const day = await repo.lockDay(op.db, doctorId, date);
   const result = await run({ date, lastToken: day.last_token });
   const version = await repo.bumpVersion(op.db, doctorId, date);
+  await tellPatients(op, doctorId);
   await publish(op.db, { event: { type: 'queue', doctorId, version } });
   return result;
+}
+
+async function tellPatients(op: Op, doctorId: string): Promise<void> {
+  const [queue] = await getQueues(op, doctorId);
+  if (queue) await notifyQueue(op, queue, (await getSettings(op.db)).timezone);
+}
+
+/** Rechecks estimates without a queue change. Called by the once-a-minute job. */
+export async function refreshNotifications(op: Op, doctorId: string): Promise<void> {
+  await repo.lockDay(op.db, doctorId, await today(op));
+  await tellPatients(op, doctorId);
 }
 
 /** Loads today's entry for a change, checking that this doctor or a receptionist may touch it. */
@@ -348,6 +362,20 @@ export async function markAppointmentNoShow(op: Op, appointmentId: string): Prom
   });
 }
 
+/** Closes an entry left open on an earlier day. Its length is unknown, so it is kept out of the statistics. */
+export async function closeStaleEntry(op: Op, id: string): Promise<void> {
+  const entry = await repo.findEntry(op.db, id);
+  if (!entry) return;
+  await repo.lockDay(op.db, entry.doctor_id, entry.service_date);
+  const seen = entry.status === 'in_consultation';
+  await transition(op, entry, seen ? 'completed' : 'left', {
+    auto_closed: true,
+    ...(seen ? { finished_at: op.now } : {}),
+  });
+  if (entry.appointment_id)
+    await setAppointmentStatus(op, entry.appointment_id, 'checked_in', seen ? 'completed' : 'cancelled');
+}
+
 // ---- Reading ----
 
 export async function getQueues(op: Op, doctorId?: string): Promise<DoctorQueue[]> {
@@ -360,7 +388,7 @@ export async function getQueues(op: Op, doctorId?: string): Promise<DoctorQueue[
     doctors.map((d) => d.id),
   );
   const booked = await listAppointments(op.db, { date, bookedOnly: true });
-  return doctors.map((doctor) => {
+  const queues = doctors.map((doctor): DoctorQueue => {
     const mine = rows.filter((e) => e.doctor_id === doctor.id);
     const current = mine.find((e) => e.status === 'called' || e.status === 'in_consultation');
     return {
@@ -378,6 +406,7 @@ export async function getQueues(op: Op, doctorId?: string): Promise<DoctorQueue[
       expected: booked.filter((a) => a.doctorId === doctor.id),
     };
   });
+  return addEstimates(op, queues, new Map(rows.map((e) => [e.id, e.order_at])));
 }
 
 export async function getOwnQueue(op: Op): Promise<DoctorQueue> {

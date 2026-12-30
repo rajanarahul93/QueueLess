@@ -123,3 +123,37 @@ Browsers reload through the normal API after a message.
 
 ### Recovering from missed messages
 NOTIFY keeps no history. After a browser reconnects it reloads everything on screen. If an instance loses its listening connection, it tells all its browsers to resync. Screens also poll every 30 seconds, or every 10 while disconnected.
+
+## Wait-time estimates
+
+### Plain statistics over a doctor's recent consultations
+The engine takes a doctor's last 40 consultations, caps extreme ones at three times the median, and halves their influence every 15 consultations. With little data it leans on the clinic average, and with none on the doctor's slot length. It then walks the queue in order, adding the rest of the running consultation, changeover time, breaks, and booked patients who are due first, weighted by the chance they arrive.
+- **Why:** every number can be explained to a patient or a doctor, and it works from the first day.
+- **Rejected:** a trained model, which needs far more data than one clinic has. "People ahead times slot length", which is the baseline below.
+
+### Shown as a range
+Patients see "20-30 min", widening further down the queue, because a single number promises more than the data supports.
+
+### Measured error
+From `npm run eval:waits`, on simulated clinic days with a fixed random seed. The engine sees only what the clinic would know at check-in.
+
+| Scenario | Predictions | Mean error | Rule of thumb | Bias | Within 10 min | Inside shown range |
+| --- | --- | --- | --- | --- | --- | --- |
+| Typical day | 1699 | 6.2 min | 9.5 min | -0.8 min | 82% | 79% |
+| Busy, many walk-ins | 2901 | 8.0 min | 10.9 min | -2.0 min | 74% | 77% |
+| Slow doctor, overruns every slot | 2017 | 11.1 min | 14.4 min | -3.4 min | 61% | 73% |
+| Very variable consultations | 1670 | 9.0 min | 11.2 min | -2.3 min | 71% | 75% |
+| Many no-shows | 1362 | 5.9 min | 9.1 min | -0.7 min | 82% | 81% |
+| New doctor, no history | 1728 | 6.5 min | 9.1 min | 0.2 min | 80% | 81% |
+
+- **Limitations:** these are simulated days, not real patients, and I chose both the simulator's assumptions and the engine's constants. The engine is slightly optimistic (negative bias), most of all for doctors who overrun, because it does not predict future walk-ins or emergencies. The displayed range was designed for 80% and holds 73% to 81%.
+
+## Notifications
+
+### Sent inside the queue change that causes them
+Each queue change recalculates estimates and saves any notifications in the same transaction. A unique key per event makes repeats harmless.
+- **Why:** a patient cannot be told about a change that was rolled back, and two instances cannot tell them twice.
+
+### Background work uses a timer and PostgreSQL locks
+Once a minute an instance rechecks estimates, closes visits left open on earlier days and deletes expired rows.
+- **Rejected:** a job queue. Every task is safe to repeat and nothing needs retry history.
