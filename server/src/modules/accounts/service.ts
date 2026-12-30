@@ -49,7 +49,12 @@ export async function updateUser(
     .executeTakeFirst();
   if (!row) throw notFound('That user');
   if (!input.isActive) await authRepo.deleteSessions(op.db, userId);
-  await audit(op, { action: 'user.updated', entityType: 'user', entityId: userId, details: { isActive: input.isActive } });
+  await audit(op, {
+    action: 'user.updated',
+    entityType: 'user',
+    entityId: userId,
+    details: { isActive: input.isActive },
+  });
   return authRepo.toUser(row);
 }
 

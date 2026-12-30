@@ -105,8 +105,13 @@ export async function resetPassword(ctx: AppContext, ip: string, token: string, 
       .where('expires_at', '>', now)
       .returning('user_id')
       .executeTakeFirst();
-    if (!used) throw invalid('reset_invalid', 'This link has expired or was already used. Ask the clinic for a new one.');
-    await setPassword({ db: trx, now, config: ctx.config, actor: { id: used.user_id, role: 'guest', name: '' } }, used.user_id, passwordHash);
+    if (!used)
+      throw invalid('reset_invalid', 'This link has expired or was already used. Ask the clinic for a new one.');
+    await setPassword(
+      { db: trx, now, config: ctx.config, actor: { id: used.user_id, role: 'guest', name: '' } },
+      used.user_id,
+      passwordHash,
+    );
   });
 }
 

@@ -4,7 +4,9 @@ COPY package.json package-lock.json ./
 COPY shared/package.json shared/
 COPY server/package.json server/
 COPY web/package.json web/
-RUN npm ci --no-audit --no-fund
+# npm ignores a failed download of an optional native package. Loading Vite here makes that fail now,
+# instead of caching a broken layer.
+RUN npm ci --no-audit --no-fund && npx vite --version
 COPY tsconfig.base.json ./
 COPY shared shared
 COPY web web

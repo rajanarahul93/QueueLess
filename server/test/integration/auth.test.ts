@@ -16,7 +16,11 @@ describe('accounts and sessions', () => {
     const cookie = String(res.headers['set-cookie']);
     expect(cookie).toMatch(/HttpOnly/);
     expect(cookie).toMatch(/SameSite=Lax/);
-    const row = await h.ctx.db.selectFrom('users').select('password_hash').where('email', '=', 'meera@example.test').executeTakeFirstOrThrow();
+    const row = await h.ctx.db
+      .selectFrom('users')
+      .select('password_hash')
+      .where('email', '=', 'meera@example.test')
+      .executeTakeFirstOrThrow();
     expect(row.password_hash).toMatch(/^\$argon2id\$/);
   });
 
@@ -31,7 +35,9 @@ describe('accounts and sessions', () => {
 
   it('gives the same answer for a wrong password and an unknown email', async () => {
     const wrong = await h.call('POST', '/api/auth/login', { body: { email: 'meera@example.test', password: 'nope' } });
-    const unknown = await h.call('POST', '/api/auth/login', { body: { email: 'ghost@example.test', password: 'nope' } });
+    const unknown = await h.call('POST', '/api/auth/login', {
+      body: { email: 'ghost@example.test', password: 'nope' },
+    });
     expect(wrong.status).toBe(401);
     expect(unknown.body).toEqual(wrong.body);
   });
@@ -66,7 +72,9 @@ describe('accounts and sessions', () => {
   });
 
   it('blocks writes that come from another origin', async () => {
-    const res = await h.call('POST', '/api/auth/logout', { headers: { origin: 'https://evil.example', host: 'localhost:8088' } });
+    const res = await h.call('POST', '/api/auth/logout', {
+      headers: { origin: 'https://evil.example', host: 'localhost:8088' },
+    });
     expect(res.status).toBe(403);
   });
 });
@@ -119,7 +127,9 @@ describe('settings and health', () => {
     const admin = await h.user('admin');
     const body = { ...settings.body, graceMinutes: 15 };
     expect((await h.call('PUT', '/api/clinic', { as: admin.cookie, body })).body.graceMinutes).toBe(15);
-    expect((await h.call('PUT', '/api/clinic', { as: admin.cookie, body: { ...body, timezone: 'Mars/Base' } })).status).toBe(400);
+    expect(
+      (await h.call('PUT', '/api/clinic', { as: admin.cookie, body: { ...body, timezone: 'Mars/Base' } })).status,
+    ).toBe(400);
   });
 
   it('reports readiness', async () => {

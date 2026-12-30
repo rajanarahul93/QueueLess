@@ -1,4 +1,13 @@
-import { AuditEntry, CreatedUser, CreateStaffBody, ResetLink, ROLES, UpdateUserBody, User, id } from '@queueless/shared';
+import {
+  AuditEntry,
+  CreatedUser,
+  CreateStaffBody,
+  ResetLink,
+  ROLES,
+  UpdateUserBody,
+  User,
+  id,
+} from '@queueless/shared';
 import { z } from 'zod';
 import type { AppContext, Op } from '../../core/context.ts';
 import { readOp, requireRole, type App } from '../../core/http.ts';
@@ -42,19 +51,39 @@ export function accountRoutes(app: App, ctx: AppContext): void {
 
   app.post(
     '/api/users',
-    { ...admin, schema: { tags: ['Accounts'], summary: 'Create a receptionist or admin', body: CreateStaffBody, response: { 201: CreatedUser } } },
+    {
+      ...admin,
+      schema: {
+        tags: ['Accounts'],
+        summary: 'Create a receptionist or admin',
+        body: CreateStaffBody,
+        response: { 201: CreatedUser },
+      },
+    },
     async (req, reply) => reply.code(201).send(await write(readOp(ctx, req), (op) => service.createUser(op, req.body))),
   );
 
   app.put(
     '/api/users/:id',
-    { ...admin, schema: { tags: ['Accounts'], summary: 'Update or deactivate a user', params, body: UpdateUserBody, response: { 200: User } } },
+    {
+      ...admin,
+      schema: {
+        tags: ['Accounts'],
+        summary: 'Update or deactivate a user',
+        params,
+        body: UpdateUserBody,
+        response: { 200: User },
+      },
+    },
     (req) => write(readOp(ctx, req), (op) => service.updateUser(op, req.params.id, req.body)),
   );
 
   app.post(
     '/api/users/:id/reset-link',
-    { ...admin, schema: { tags: ['Accounts'], summary: 'Issue a one-time password link', params, response: { 200: ResetLink } } },
+    {
+      ...admin,
+      schema: { tags: ['Accounts'], summary: 'Issue a one-time password link', params, response: { 200: ResetLink } },
+    },
     (req) => write(readOp(ctx, req), (op) => service.issueResetLink(op, req.params.id)),
   );
 
@@ -65,7 +94,12 @@ export function accountRoutes(app: App, ctx: AppContext): void {
       schema: {
         tags: ['Accounts'],
         summary: 'Audit log, newest first',
-        querystring: z.object({ before: z.string().regex(/^\d{1,18}$/).optional() }),
+        querystring: z.object({
+          before: z
+            .string()
+            .regex(/^\d{1,18}$/)
+            .optional(),
+        }),
         response: { 200: z.array(AuditEntry) },
       },
     },

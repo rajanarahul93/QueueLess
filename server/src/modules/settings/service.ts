@@ -29,7 +29,9 @@ export async function getSettings(db: Db): Promise<Settings & { displayKey: stri
 
 export async function updateSettings(op: Op, input: Settings): Promise<Settings> {
   const before = await getSettings(op.db);
-  const values = Object.fromEntries(Object.entries(COLUMNS).map(([key, column]) => [column, input[key as keyof Settings]]));
+  const values = Object.fromEntries(
+    Object.entries(COLUMNS).map(([key, column]) => [column, input[key as keyof Settings]]),
+  );
   await op.db.updateTable('clinic_settings').set(values).execute();
   const changed = (Object.keys(COLUMNS) as (keyof Settings)[]).filter((key) => before[key] !== input[key]);
   await audit(op, { action: 'settings.updated', entityType: 'settings', entityId: '1', details: { changed } });

@@ -51,7 +51,13 @@ export function authRoutes(app: App, ctx: AppContext): void {
 
   app.get(
     '/api/auth/me',
-    { schema: { tags: ['Auth'], summary: 'Current user, or null for a guest', response: { 200: z.object({ user: User.nullable() }) } } },
+    {
+      schema: {
+        tags: ['Auth'],
+        summary: 'Current user, or null for a guest',
+        response: { 200: z.object({ user: User.nullable() }) },
+      },
+    },
     async (req) => {
       const row = req.actor.id ? await repo.findById(ctx.db, req.actor.id) : undefined;
       return { user: row ? repo.toUser(row) : null };
@@ -60,7 +66,14 @@ export function authRoutes(app: App, ctx: AppContext): void {
 
   app.post(
     '/api/auth/reset',
-    { schema: { tags: ['Auth'], summary: 'Set a password with a one-time link', body: ResetBody, response: { 200: Ok } } },
+    {
+      schema: {
+        tags: ['Auth'],
+        summary: 'Set a password with a one-time link',
+        body: ResetBody,
+        response: { 200: Ok },
+      },
+    },
     async (req) => {
       await service.resetPassword(ctx, req.ip, req.body.token, req.body.password);
       return { ok: true as const };
@@ -71,16 +84,23 @@ export function authRoutes(app: App, ctx: AppContext): void {
     '/api/auth/password',
     {
       preHandler: requireLogin,
-      schema: { tags: ['Auth'], summary: 'Change password and end all sessions', body: ChangePasswordBody, response: { 200: Ok } },
+      schema: {
+        tags: ['Auth'],
+        summary: 'Change password and end all sessions',
+        body: ChangePasswordBody,
+        response: { 200: Ok },
+      },
     },
     async (req) => {
-      await ctx.db.transaction().execute((trx) =>
-        service.changePassword(
-          { db: trx, now: ctx.clock(), actor: req.actor, config: ctx.config },
-          req.body.currentPassword,
-          req.body.newPassword,
-        ),
-      );
+      await ctx.db
+        .transaction()
+        .execute((trx) =>
+          service.changePassword(
+            { db: trx, now: ctx.clock(), actor: req.actor, config: ctx.config },
+            req.body.currentPassword,
+            req.body.newPassword,
+          ),
+        );
       return { ok: true as const };
     },
   );

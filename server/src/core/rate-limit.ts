@@ -20,7 +20,9 @@ export async function consume(ctx: AppContext, limit: Limit): Promise<void> {
     .executeTakeFirstOrThrow();
   if (row.hits > limit.max) {
     const retryAfter = Math.ceil((windowStart.getTime() + size - ctx.clock().getTime()) / 1000);
-    throw new AppError(429, 'rate_limited', 'Too many attempts. Please wait a few minutes and try again.', { retryAfter });
+    throw new AppError(429, 'rate_limited', 'Too many attempts. Please wait a few minutes and try again.', {
+      retryAfter,
+    });
   }
 }
 

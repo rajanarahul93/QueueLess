@@ -25,10 +25,6 @@ export const QUEUE_TRANSITIONS: Record<QueueStatus, readonly QueueStatus[]> = {
   left: [],
 };
 
-export function canTransition<S extends string>(
-  machine: Record<S, readonly S[]>,
-  from: S,
-  to: S,
-): boolean {
+export function canTransition<S extends string>(machine: Record<S, readonly S[]>, from: S, to: S): boolean {
   return machine[from].includes(to);
 }

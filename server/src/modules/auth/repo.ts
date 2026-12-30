@@ -19,7 +19,14 @@ export const findById = (db: Db, id: string) =>
 
 export const insertUser = (
   db: Db,
-  user: { email: string; full_name: string; phone: string | null; role: User['role']; password_hash: string | null; created_at: Date },
+  user: {
+    email: string;
+    full_name: string;
+    phone: string | null;
+    role: User['role'];
+    password_hash: string | null;
+    created_at: Date;
+  },
 ) => db.insertInto('users').values(user).returningAll().executeTakeFirstOrThrow();
 
 export const findSessionUser = (db: Db, tokenHash: Buffer, now: Date) =>

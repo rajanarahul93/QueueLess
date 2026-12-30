@@ -15,10 +15,7 @@ export const phone = z
   .trim()
   .regex(/^\+?[0-9][0-9 -]{7,16}$/, 'Enter a valid phone number');
 const email = z.string().trim().toLowerCase().max(160).pipe(z.email('Enter a valid email address'));
-const password = z
-  .string()
-  .min(10, 'Use at least 10 characters')
-  .max(128, 'Use at most 128 characters');
+const password = z.string().min(10, 'Use at least 10 characters').max(128, 'Use at most 128 characters');
 
 export const ErrorBody = z.object({
   error: z.object({ code: z.string(), message: z.string(), details: z.unknown().optional() }),
@@ -94,7 +91,11 @@ const doctorFields = {
   specialty: z.string().trim().min(2).max(80),
   bio: z.string().trim().max(600),
   room: z.string().trim().min(1).max(30),
-  tokenPrefix: z.string().trim().toUpperCase().regex(/^[A-Z]{1,2}$/, 'Use one or two letters'),
+  tokenPrefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{1,2}$/, 'Use one or two letters'),
   slotMinutes: z.int().min(5).max(120),
   feeInr: z.int().min(0).max(100000),
 };

@@ -48,7 +48,9 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
     strictTransportSecurity: config.PUBLIC_URL.startsWith('https://'),
   });
   await app.register(swagger, {
-    openapi: { info: { title: 'QueueLess API', version: '1.0.0', description: 'Live queue and appointments for clinics.' } },
+    openapi: {
+      info: { title: 'QueueLess API', version: '1.0.0', description: 'Live queue and appointments for clinics.' },
+    },
     transform: jsonSchemaTransform,
   });
   await app.register(swaggerUi, { routePrefix: '/api/docs' });
@@ -76,12 +78,17 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
         field: v.instancePath.replace(/^\//, '').replaceAll('/', '.'),
         message: v.message ?? 'Invalid value',
       }));
-      return reply.code(400).send({ error: { code: 'invalid_input', message: details[0]?.message ?? 'Check the form.', details } });
+      return reply
+        .code(400)
+        .send({ error: { code: 'invalid_input', message: details[0]?.message ?? 'Check the form.', details } });
     }
     const known = error instanceof AppError ? error : fromDatabase(error);
     if (known) {
-      if (known.status === 429) reply.header('Retry-After', String((known.details as { retryAfter: number }).retryAfter));
-      return reply.code(known.status).send({ error: { code: known.code, message: known.message, details: known.details } });
+      if (known.status === 429)
+        reply.header('Retry-After', String((known.details as { retryAfter: number }).retryAfter));
+      return reply
+        .code(known.status)
+        .send({ error: { code: known.code, message: known.message, details: known.details } });
     }
     if (error.statusCode && error.statusCode < 500) {
       return reply.code(error.statusCode).send({ error: { code: 'bad_request', message: error.message } });

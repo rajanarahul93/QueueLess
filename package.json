@@ -25,5 +25,16 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env server/src/db/setup-cli.ts && (node --env-file-if-exists=.env --watch server/src/main.ts & npm run dev -w web)",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc -p server && tsc -p web",
+    "build": "npm run build -w web",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "check": "npm run lint && npm run typecheck && npm run build && npm test"
   }
 }
