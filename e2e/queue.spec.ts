@@ -1,0 +1,103 @@
+import { expect, row, session, STAFF, test } from './helpers.ts';
+
+test('a visit moves from check-in to finished, live on three separate screens', async ({ browser }) => {
+  const reception = await session(browser, STAFF.reception);
+  const doctor = await session(browser, STAFF.kavita);
+  const patient = await session(browser, STAFF.patient, { mobile: true });
+  await reception.goto('/reception');
+  await doctor.goto('/consulting');
+  await patient.goto('/visits');
+  await reception.getByRole('radio', { name: /Dr Kavita Iyer/ }).check();
+
+  await reception.getByRole('button', { name: 'Check in Arjun Menon' }).click();
+  await expect(row(doctor, 'Waiting patients', 'Arjun Menon')).toBeVisible();
+  const ticket = patient.getByRole('article', { name: /Token A-/ });
+  await expect(ticket).toBeVisible();
+  const token = (await ticket.getAttribute('aria-label'))!.replace('Token ', '');
+
+  // Reception moves the patient to the front, and the doctor sees the new order.
+  await reception.getByRole('button', { name: `Manage ${token}` }).click();
+  await reception.getByRole('button', { name: 'Move', exact: true }).click();
+  await reception.getByLabel('Reason').fill('Agreed with the doctor');
+  await reception.getByRole('button', { name: 'Move patient' }).click();
+  await expect(doctor.getByRole('list', { name: 'Waiting patients' }).getByRole('listitem').first()).toContainText(
+    token,
+  );
+  await expect(ticket).toContainText('You’re next');
+
+  await doctor.getByRole('button', { name: 'Finish and call next' }).click();
+  await expect(ticket).toContainText('It’s your turn. Go to Room 1.');
+  await expect(reception.getByText('Called', { exact: false }).first()).toBeVisible();
+  await doctor.getByRole('button', { name: 'Start consultation' }).click();
+  await expect(ticket).toContainText('You’re with the doctor');
+  await doctor.getByRole('button', { name: 'Finish without calling' }).click();
+  await expect(patient.getByText('Completed')).toBeVisible();
+  await expect(doctor.getByRole('button', { name: 'Call next patient' })).toBeEnabled();
+});
+
+test('reception handles walk-ins, an emergency, a no-show and a return', async ({ browser }) => {
+  const reception = await session(browser, STAFF.reception);
+  const doctor = await session(browser, STAFF.sameer);
+  await reception.goto('/reception');
+  await doctor.goto('/consulting');
+  await reception.getByRole('radio', { name: /Dr Sameer Khan/ }).check();
+
+  await reception.getByRole('button', { name: 'Add walk-in' }).click();
+  await reception.getByLabel('Patient name').fill('Walk In Person');
+  await reception.getByRole('button', { name: 'Add to queue' }).click();
+  await expect(reception.getByRole('img', { name: /QR code to track token B-/ })).toBeVisible();
+  const heading = await reception.getByRole('heading', { name: /^Token B-/ }).textContent();
+  const token = heading!.replace('Token ', '');
+  await reception.getByRole('button', { name: 'Done' }).click();
+  const last = row(doctor, 'Waiting patients', 'Walk In Person');
+  await expect(last).toBeVisible();
+
+  // The walk-in's own phone, with no account.
+  const link = await reception.request.get('/api/queues').then((r) => r.json());
+  const entry = link.flatMap((q: any) => q.waiting).find((e: any) => e.token === token);
+  const { url } = await (await reception.request.get(`/api/queue/${entry.id}/tracking-link`)).json();
+  const phone = await session(browser, null, { mobile: true });
+  await phone.goto(new URL(url).pathname);
+  await expect(phone.getByRole('article', { name: `Token ${token}` })).toBeVisible();
+
+  const manage = (action: string) => async () => {
+    const button = reception.getByRole('button', { name: `Manage ${token}` });
+    if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+    await reception.getByRole('button', { name: action, exact: true }).click();
+  };
+  await manage('Emergency')();
+  await reception.getByLabel('Reason').fill('Severe allergic reaction');
+  await reception.getByRole('button', { name: 'Make emergency' }).click();
+  await expect(doctor.getByRole('list', { name: 'Waiting patients' }).getByRole('listitem').first()).toContainText(
+    'Emergency',
+  );
+  await expect(phone.getByText('You’re next')).toBeVisible();
+
+  await manage('No-show')();
+  await reception.getByRole('button', { name: 'Mark no-show' }).click();
+  await expect(phone.getByText('You missed your turn')).toBeVisible();
+  await reception.getByText(/^Finished today/).click();
+  await reception.getByRole('button', { name: 'Bring back Walk In Person' }).click();
+  await expect(last).toBeVisible();
+});
+
+test('a screen that was offline catches up when it reconnects', async ({ browser }) => {
+  const doctor = await session(browser, STAFF.leela);
+  const reception = await session(browser, STAFF.reception);
+  await doctor.goto('/consulting');
+  await expect(doctor.getByRole('list', { name: 'Waiting patients' })).toBeVisible();
+  await doctor.context().setOffline(true);
+  await expect(doctor.getByText('Live updates are paused')).toBeVisible();
+
+  const doctors = (await (await reception.request.get('/api/doctors')).json()) as { id: string; fullName: string }[];
+  const doctorId = doctors.find((d) => d.fullName === 'Dr Leela Thomas')!.id;
+  const added = await reception.request.post('/api/queue/walk-ins', {
+    data: { doctorId, patientName: 'Missed While Offline' },
+  });
+  expect(added.status()).toBe(201);
+  await expect(doctor.getByText('Missed While Offline')).toBeHidden();
+
+  await doctor.context().setOffline(false);
+  await expect(doctor.getByText('Missed While Offline')).toBeVisible();
+  await expect(doctor.getByText('Live updates are paused')).toBeHidden();
+});

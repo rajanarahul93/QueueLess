@@ -30,7 +30,7 @@ export function useLogout() {
 
 export const HOME: Record<Role, string> = {
   patient: '/visits',
-  receptionist: '/',
-  doctor: '/schedule',
+  receptionist: '/reception',
+  doctor: '/consulting',
   admin: '/admin/doctors',
 };

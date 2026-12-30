@@ -7,10 +7,12 @@ const base = (db: Db) =>
     .innerJoin('doctors as d', 'd.id', 'a.doctor_id')
     .innerJoin('users as du', 'du.id', 'a.doctor_id')
     .innerJoin('users as pu', 'pu.id', 'a.patient_id')
+    .leftJoin('queue_entries as q', 'q.appointment_id', 'a.id')
     .selectAll('a')
     .select([
       'd.specialty',
       'd.room',
+      'q.id as queue_entry_id',
       'du.full_name as doctor_name',
       'pu.full_name as patient_name',
       'pu.phone as patient_phone',
@@ -33,7 +35,7 @@ const toAppointment = (row: Row): Appointment => ({
   status: row.status,
   reason: row.reason,
   needsReschedule: row.needs_reschedule,
-  queueEntryId: null,
+  queueEntryId: row.queue_entry_id,
 });
 
 export async function getAppointment(db: Db, id: string): Promise<Appointment | undefined> {

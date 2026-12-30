@@ -12,7 +12,7 @@ await migrate(config.DATABASE_URL);
 const { db } = createDb(config.DATABASE_URL, 2);
 await db.transaction().execute(async (trx) => {
   await sql`TRUNCATE users, rate_limits, idempotency_keys CASCADE`.execute(trx);
-  await seedDemo(trx);
+  await seedDemo(trx, new Date());
   await publish(trx, { event: { type: 'resync' } });
 });
 await db.destroy();

@@ -12,7 +12,7 @@ if (config.APP_ENV === 'demo' || config.APP_ENV === 'development') {
   const { db } = createDb(config.DATABASE_URL, 2);
   const existing = await db.selectFrom('users').select('id').limit(1).executeTakeFirst();
   if (!existing) {
-    await seedDemo(db);
+    await db.transaction().execute((trx) => seedDemo(trx, new Date()));
     console.log('Added demo data');
   }
   await db.destroy();

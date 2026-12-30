@@ -3,7 +3,11 @@ import { Route, Routes } from 'react-router';
 import { Login, ResetPassword, Signup } from './pages/auth.tsx';
 import { BookVisit, Doctors } from './pages/doctors.tsx';
 import { Home, NotFound } from './pages/home.tsx';
+import { CheckIn, Track } from './pages/patient-live.tsx';
 import { Visits } from './pages/visits.tsx';
+import { useLiveUpdates } from './lib/live.ts';
+import { useSession } from './lib/session.ts';
+import { ConnectionNotice } from './ui/connection.tsx';
 import { Loading } from './ui/kit.tsx';
 import { PatientLayout, RequireRole, StaffLayout } from './ui/layout.tsx';
 import { Toasts } from './ui/toast.tsx';
@@ -13,13 +17,18 @@ const AdminDoctors = lazy(() => import('./pages/admin-doctors.tsx').then((m) => 
 const AdminDoctorSchedule = lazy(() =>
   import('./pages/admin-doctors.tsx').then((m) => ({ default: m.AdminDoctorSchedule })),
 );
+const Consulting = lazy(() => import('./pages/consulting.tsx').then((m) => ({ default: m.Consulting })));
+const Reception = lazy(() => import('./pages/reception.tsx').then((m) => ({ default: m.Reception })));
 const MySchedule = lazy(() => import('./pages/schedule.tsx').then((m) => ({ default: m.MySchedule })));
 const AdminAudit = lazy(() => import('./pages/admin-accounts.tsx').then((m) => ({ default: m.AdminAudit })));
 const AdminSettings = lazy(() => import('./pages/admin-settings.tsx').then((m) => ({ default: m.AdminSettings })));
 
 export function App() {
+  const session = useSession();
+  useLiveUpdates(session.isPending ? undefined : (session.data?.id ?? null));
   return (
     <>
+      <ConnectionNotice />
       <Suspense
         fallback={
           <div className="mx-auto max-w-5xl px-4 py-10">
@@ -43,7 +52,25 @@ export function App() {
                 </RequireRole>
               }
             />
+            <Route
+              path="check-in"
+              element={
+                <RequireRole role="patient">
+                  <CheckIn />
+                </RequireRole>
+              }
+            />
+            <Route path="track/:token" element={<Track />} />
             <Route path="*" element={<NotFound />} />
+          </Route>
+          <Route
+            element={
+              <RequireRole role="receptionist">
+                <StaffLayout role="receptionist" />
+              </RequireRole>
+            }
+          >
+            <Route path="reception" element={<Reception />} />
           </Route>
           <Route
             element={
@@ -52,6 +79,7 @@ export function App() {
               </RequireRole>
             }
           >
+            <Route path="consulting" element={<Consulting />} />
             <Route path="schedule" element={<MySchedule />} />
           </Route>
           <Route

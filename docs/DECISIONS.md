@@ -80,3 +80,46 @@ Free slots come from weekly hours, one-off changes and existing bookings.
 
 ### Schedule changes never cancel a visit silently
 A break over existing bookings is refused with a list of affected patients. If the doctor confirms, those visits stay booked, are flagged for reception, and the patient can move them even after the usual cutoff.
+
+## Queue
+
+### One ordered list, one sort key
+Emergencies come first, then everyone else by effective time. A booked patient who checks in within the grace period keeps their slot time. Later arrivals and walk-ins use their arrival time. The rule lives in one pure function used by the API, the tests, the demo data and the simulator.
+- **Only checked-in patients can be called.** Checking in is what creates a queue entry, so there is nothing else to call.
+- **A booked patient who arrives early can be called before their slot** if nobody with an earlier effective time is waiting, so the doctor is not left idle.
+
+### Moving a patient reuses the existing times
+A manual move hands the same set of times out again in the new order.
+- **Why:** later arrivals still merge correctly, and there is no second "rank" to keep in step.
+- **Rejected:** integer positions, which need every row renumbered and do not mix with arrival times. Midpoints between neighbours run out of precision.
+
+### One lock per doctor per day
+Every queue change locks that day's row first, then increases its version.
+- **Why:** double clicks, two receptionists or a call during a reorder all take turns. The same row hands out token numbers without gaps.
+- A partial unique index also allows only one called or in-room patient per doctor.
+
+### Two linked state machines
+Appointments and queue entries have separate explicit transition tables, and one function per table is allowed to change a status. Both change in one transaction, together with the audit entry.
+- **Rejected:** a single status field. Walk-ins have no appointment, and a booking has no queue state until check-in.
+
+### QR check-in uses a signed, rotating code
+The code is an HMAC of the current five-minute window, so it needs no storage and works across instances. The current and previous codes are accepted.
+- **Limitation:** someone in the clinic could send the code to a friend, who would have five to ten minutes to use it.
+
+### Walk-ins track their place through a signed link
+The link contains the entry ID and an HMAC signature, so it cannot be guessed and nothing extra is stored.
+
+## Live updates
+
+### PostgreSQL LISTEN/NOTIFY, not Redis
+Each API instance holds one listening connection. A notification sent inside a transaction is delivered to every instance only if it commits.
+- **Why:** it solves the cross-instance problem with no extra service, and a rolled-back change can never be announced. A Redis publish after commit can be lost if the process stops in between.
+- **When I would add Redis:** many clinics producing thousands of events a second, because NOTIFY takes a global lock at commit; a transaction-pooling proxy such as PgBouncer, which breaks LISTEN; or session lookups becoming a measured share of database load.
+
+### Messages say "this changed", never what it changed to
+Browsers reload through the normal API after a message.
+- **Why:** permissions are checked in one place, no patient data travels over the socket, and recovering from a missed message is the same as handling a normal one.
+- **Trade-off:** more requests than pushing data. A random delay of up to 200 ms spreads them out.
+
+### Recovering from missed messages
+NOTIFY keeps no history. After a browser reconnects it reloads everything on screen. If an instance loses its listening connection, it tells all its browsers to resync. Screens also poll every 30 seconds, or every 10 while disconnected.
