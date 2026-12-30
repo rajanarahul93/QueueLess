@@ -4,9 +4,10 @@ import { audit } from '../../core/audit.ts';
 import type { Op } from '../../core/context.ts';
 import { conflict, invalid, notFound } from '../../core/errors.ts';
 import { publish } from '../../core/events.ts';
-import { minutesBetween } from '../../core/time.ts';
+import { formatWhen, minutesBetween } from '../../core/time.ts';
 import { lockDoctor } from '../doctors/repo.ts';
 import { requireFreeSlot } from '../doctors/service.ts';
+import { notify } from '../notifications/service.ts';
 import { getSettings } from '../settings/service.ts';
 import * as repo from './repo.ts';
 
@@ -92,6 +93,24 @@ export async function book(
   return (await repo.getAppointment(op.db, id))!;
 }
 
+/** Patients are told when staff change their visit, but not about their own changes. */
+async function tellPatient(op: Op, appointment: Appointment, kind: 'cancelled' | 'rescheduled'): Promise<void> {
+  if (!isStaff(op)) return;
+  const when = formatWhen(new Date(appointment.startAt), (await getSettings(op.db)).timezone);
+  await notify(op, [
+    {
+      userId: appointment.patientId,
+      kind,
+      title: kind === 'cancelled' ? 'Your visit was cancelled' : 'Your visit was moved',
+      body:
+        kind === 'cancelled'
+          ? `The clinic cancelled your visit with ${appointment.doctorName} on ${when}.`
+          : `Your visit with ${appointment.doctorName} is now on ${when}.`,
+      dedupeKey: `${kind}:${appointment.id}:${op.now.getTime()}`,
+    },
+  ]);
+}
+
 /** Loads an appointment the actor may change. Someone else's looks the same as one that does not exist. */
 async function requireChangeable(op: Op, id: string) {
   const appointment = await repo.lockAppointment(op.db, id);
@@ -118,7 +137,9 @@ export async function cancel(op: Op, id: string): Promise<Appointment> {
   const appointment = await requireChangeable(op, id);
   await setAppointmentStatus(op, id, appointment.status, 'cancelled');
   await announce(op, appointment.doctor_id);
-  return (await repo.getAppointment(op.db, id))!;
+  const updated = (await repo.getAppointment(op.db, id))!;
+  await tellPatient(op, updated, 'cancelled');
+  return updated;
 }
 
 export async function reschedule(op: Op, id: string, startAt: string): Promise<Appointment> {
@@ -145,5 +166,7 @@ export async function reschedule(op: Op, id: string, startAt: string): Promise<A
     details: { from: appointment.start_at.toISOString(), to: slot.startAt.toISOString() },
   });
   await announce(op, appointment.doctor_id);
-  return (await repo.getAppointment(op.db, id))!;
+  const updated = (await repo.getAppointment(op.db, id))!;
+  await tellPatient(op, updated, 'rescheduled');
+  return updated;
 }

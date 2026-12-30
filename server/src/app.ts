@@ -21,6 +21,7 @@ import { appointmentRoutes } from './modules/appointments/routes.ts';
 import { findSessionUser } from './modules/auth/repo.ts';
 import { authRoutes, SESSION_COOKIE } from './modules/auth/routes.ts';
 import { doctorRoutes } from './modules/doctors/routes.ts';
+import { notificationRoutes } from './modules/notifications/routes.ts';
 import { queueRoutes } from './modules/queue/routes.ts';
 import { settingsRoutes } from './modules/settings/routes.ts';
 import { liveUpdates } from './realtime/live.ts';
@@ -127,6 +128,7 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
   doctorRoutes(app, ctx);
   appointmentRoutes(app, ctx);
   queueRoutes(app, ctx);
+  notificationRoutes(app, ctx);
   await liveUpdates(app, ctx);
 
   app.addHook('onClose', async () => {

@@ -13,8 +13,9 @@ import { audit } from '../../core/audit.ts';
 import type { Op } from '../../core/context.ts';
 import { conflict, forbidden, invalid, notFound } from '../../core/errors.ts';
 import { publish } from '../../core/events.ts';
-import { addDays, localDateOf, toInstant } from '../../core/time.ts';
+import { addDays, formatWhen, localDateOf, toInstant } from '../../core/time.ts';
 import { createUser, updateUser } from '../accounts/service.ts';
+import { notify } from '../notifications/service.ts';
 import { getSettings } from '../settings/service.ts';
 import * as repo from './repo.ts';
 import { fits, minuteToTime, slotsOn, timeToMinute } from './slots.ts';
@@ -211,6 +212,16 @@ async function reconcileBookings(op: Op, doctorId: string, confirm: boolean): Pr
     );
   }
   const changed = [...newlyBroken, ...upcoming.filter((a) => a.needs_reschedule && fitting(a))];
+  await notify(
+    op,
+    newlyBroken.map((a) => ({
+      userId: a.patient_id,
+      kind: 'schedule_conflict' as const,
+      title: 'Please move your visit',
+      body: `${doctor.fullName}’s hours changed and no longer cover ${formatWhen(a.start_at, timezone)}.`,
+      dedupeKey: `conflict:${a.id}:${op.now.getTime()}`,
+    })),
+  );
   for (const a of changed) {
     await op.db
       .updateTable('appointments')

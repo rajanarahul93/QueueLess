@@ -7,6 +7,7 @@ import { CheckIn, Track } from './pages/patient-live.tsx';
 import { Visits } from './pages/visits.tsx';
 import { useLiveUpdates } from './lib/live.ts';
 import { useSession } from './lib/session.ts';
+import { NotificationBell } from './ui/notifications.tsx';
 import { ConnectionNotice } from './ui/connection.tsx';
 import { Loading } from './ui/kit.tsx';
 import { PatientLayout, RequireRole, StaffLayout } from './ui/layout.tsx';
@@ -37,7 +38,7 @@ export function App() {
         }
       >
         <Routes>
-          <Route element={<PatientLayout />}>
+          <Route element={<PatientLayout extras={<NotificationBell />} />}>
             <Route index element={<Home />} />
             <Route path="login" element={<Login />} />
             <Route path="signup" element={<Signup />} />

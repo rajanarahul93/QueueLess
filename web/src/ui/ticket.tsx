@@ -1,5 +1,6 @@
 import type { Tracking } from '@queueless/shared';
-import { waitRange } from '../lib/format.ts';
+import { useTimezone } from '../lib/session.ts';
+import { time, waitRange } from '../lib/format.ts';
 
 type Look = { heading: string; body: string; tone: 'calm' | 'near' | 'now' | 'done' };
 
@@ -49,6 +50,7 @@ const TONE = {
 /** The patient's live place in the queue, drawn as the paper token they would normally hold. */
 export function TicketCard({ tracking: t }: { tracking: Tracking }) {
   const look = describe(t);
+  const tz = useTimezone();
   return (
     <article
       key={look.tone}
@@ -69,6 +71,7 @@ export function TicketCard({ tracking: t }: { tracking: Tracking }) {
           <div>
             <dt className="text-sm">Estimated wait</dt>
             <dd className="token text-2xl">{t.estimate ? waitRange(t.estimate) : 'Not available'}</dd>
+            {t.estimate && <dd className="text-sm">Around {time(t.estimate.startAt, tz)}</dd>}
           </div>
         )}
         <div>
