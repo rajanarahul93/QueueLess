@@ -16,7 +16,7 @@ test('a new patient signs up, books, moves and cancels a visit', async ({ page }
 
   // Signing up returns to the doctor they were booking.
   await expect(page.getByRole('heading', { name: 'Book Dr Sameer Khan' })).toBeVisible();
-  const days = page.getByRole('radio', { name: /January|December/ }).and(page.locator(':enabled'));
+  const days = page.getByRole('group', { name: 'Day' }).getByRole('radio').and(page.locator(':enabled'));
   const slots = page
     .getByRole('group', { name: /^Time on/ })
     .getByRole('radio')

@@ -1,0 +1,4 @@
+# Gets and renews the certificate by itself, and redirects http to https.
+{$DOMAIN} {
+	reverse_proxy web:80
+}

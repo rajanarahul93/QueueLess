@@ -42,7 +42,7 @@ export function QueueList({
         >
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="token w-20 text-2xl text-brand-700">{e.token}</span>
-            <div className="min-w-0 flex-1 basis-44">
+            <div className="min-w-0 flex-1 basis-40">
               <p className="flex flex-wrap items-center gap-2 font-semibold">
                 <span className="truncate">{e.patientName}</span>
                 <EntryBadges entry={e} />
@@ -53,8 +53,8 @@ export function QueueList({
               </p>
             </div>
             {e.estimate && (
-              <span className="text-right text-sm">
-                <span className="block text-muted">Wait</span>
+              <span className="text-sm max-sm:pl-24 sm:text-right">
+                <span className="mr-1 text-muted sm:mr-0 sm:block">Wait</span>
                 <span className="font-semibold whitespace-nowrap tabular-nums">{waitRange(e.estimate)}</span>
               </span>
             )}

@@ -191,3 +191,19 @@ Names never leave the server for this page, so no change to the screen can revea
 ### The check-in code needs the clinic's own link
 Anyone can open the board, but the check-in code is included only when the page sends the display key. The key sits after the `#` in the link, so it does not appear in server logs. An admin can replace it.
 - **Rejected:** a login on the television, which would leave a staff session open in a public room.
+
+## Scaling choices
+
+### No cache
+Pages read from PostgreSQL every time.
+- **Why:** the load test handled mixed traffic far beyond one clinic's needs with no failures (figures in the README). A stale queue is worse than a slightly slower one.
+- **When I would add one:** if the public board were read by thousands of screens. It is the same for everyone, so a one-second cache in nginx would be enough.
+
+### Connection pool of 10 per API server
+Each server also holds one extra connection for live updates. That leaves room for several more servers under PostgreSQL's default limit of 100.
+
+### Two API servers behind nginx
+One would handle the load. Two show that nothing depends on a single server's memory, and let one stop or update without failed requests. New connections go to the server with the fewest, because WebSockets stay open for a long time.
+
+### Production adds HTTPS in front
+Caddy handles certificates. nginx accepts the visitor's address from the proxy only in the production configuration. Otherwise a visitor could fake their address and avoid the rate limits.

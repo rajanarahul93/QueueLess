@@ -78,7 +78,7 @@ test('a doctor adds leave over bookings, and reception is asked to move them', a
   await expect(patient.getByText('Please move your visit.')).toBeVisible();
   const reception = await session(browser, STAFF.reception);
   await reception.goto('/reception');
-  await reception.getByRole('button', { name: 'Move Leave Clash' }).click();
+  await reception.getByRole('button', { name: 'Move or cancel visit for Leave Clash' }).click();
   await reception
     .getByRole('group', { name: /^Time on/ })
     .getByRole('radio')

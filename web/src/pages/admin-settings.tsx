@@ -2,7 +2,18 @@ import type { DisplayLink, Settings } from '@queueless/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.ts';
 import { useClinic } from '../lib/session.ts';
-import { Button, ErrorState, fieldError, FormError, formValues, Input, Loading, PageTitle, Panel } from '../ui/kit.tsx';
+import {
+  Button,
+  ErrorState,
+  fieldError,
+  FormError,
+  formValues,
+  Input,
+  Loading,
+  PageTitle,
+  Panel,
+  Textarea,
+} from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
 
 type Key = keyof Settings;
@@ -25,6 +36,7 @@ const RULES: [Key, string, string][] = [
   ['checkinOpensMinutes', 'Check-in opens (minutes before)', 'Earliest time a booked patient can check in'],
   ['maxUpcoming', 'Upcoming visits per patient', 'Maximum active bookings at once'],
 ];
+const LONG = new Set<Key>(['openingHours', 'parkingInfo', 'paymentInfo', 'whatToBring']);
 const NUMERIC = new Set<Key>(RULES.map(([key]) => key));
 
 export function AdminSettings() {
@@ -41,17 +53,17 @@ export function AdminSettings() {
       toast('Clinic settings saved.');
     },
   });
-  const field = ([key, label, hint]: [Key, string, string?]) => (
-    <Input
-      key={key}
-      label={label}
-      name={key}
-      defaultValue={clinic.data?.[key]}
-      hint={hint}
-      error={fieldError(save.error, key)}
-      {...(NUMERIC.has(key) ? { type: 'number', min: 0, inputMode: 'numeric', required: true } : {})}
-    />
-  );
+  const field = ([key, label, hint]: [Key, string, string?]) => {
+    const shared = { label, name: key, defaultValue: clinic.data?.[key], hint, error: fieldError(save.error, key) };
+    if (LONG.has(key)) return <Textarea key={key} {...shared} />;
+    return (
+      <Input
+        key={key}
+        {...shared}
+        {...(NUMERIC.has(key) ? { type: 'number', min: 0, inputMode: 'numeric', required: true } : {})}
+      />
+    );
+  };
   return (
     <>
       <PageTitle title="Clinic settings" intro="Changes apply immediately to new bookings and check-ins." />

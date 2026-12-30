@@ -26,7 +26,7 @@ export const addDays = (date: string, days: number) => {
 export const rupees = (amount: number) => (amount === 0 ? 'No fee' : `₹${amount.toLocaleString('en-IN')}`);
 
 export function waitRange(estimate: { minMinutes: number; maxMinutes: number }): string {
-  if (estimate.maxMinutes <= 5) return 'under 5 min';
+  if (estimate.minMinutes === 0) return `under ${estimate.maxMinutes} min`;
   if (estimate.minMinutes === estimate.maxMinutes) return `about ${estimate.maxMinutes} min`;
   return `${estimate.minMinutes}–${estimate.maxMinutes} min`;
 }

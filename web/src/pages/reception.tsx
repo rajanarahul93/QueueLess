@@ -664,7 +664,7 @@ export function Reception() {
                 <Button
                   small
                   variant="secondary"
-                  aria-label={`Move ${v.patientName}`}
+                  aria-label={`Move or cancel visit for ${v.patientName}`}
                   onClick={() => setOpen({ kind: 'reschedule', visit: v })}
                 >
                   Move or cancel
