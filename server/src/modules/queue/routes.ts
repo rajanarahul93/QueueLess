@@ -68,15 +68,17 @@ export function queueRoutes(app: App, ctx: AppContext): void {
         response: { 200: QueueEntry },
       },
     },
-    (req, reply) => {
-      if (!isValidCheckInCode(ctx.config.APP_SECRET, req.body.code, ctx.clock())) {
-        throw invalid(
-          'code_expired',
-          'This check-in code has expired. Please scan the screen in the waiting room again.',
-        );
-      }
-      return mutate(ctx, req, reply, (op) => service.checkIn(op, req.body.appointmentId));
-    },
+    (req, reply) =>
+      // The code is checked inside, so repeating a check-in that worked still succeeds after the code expires.
+      mutate(ctx, req, reply, (op) => {
+        if (!isValidCheckInCode(ctx.config.APP_SECRET, req.body.code, op.now)) {
+          throw invalid(
+            'code_expired',
+            'This check-in code has expired. Please scan the screen in the waiting room again.',
+          );
+        }
+        return service.checkIn(op, req.body.appointmentId);
+      }),
   );
   app.post(
     '/api/appointments/:id/check-in',
