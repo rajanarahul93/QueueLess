@@ -53,10 +53,17 @@ test('a guest gets answers, a login prompt and an emergency warning', async ({ b
   await chat.getByRole('button', { name: 'Send' }).click();
   await expect(chat.getByText(/calling Tele-MANAS on 14416/)).toBeInViewport();
 
-  // The chat button must not hide the emergency number at the bottom of the page.
+  // Nothing may float over the emergency number at the bottom of the page.
   await page.keyboard.press('Escape');
-  await page.mouse.wheel(0, 5000);
-  const number = (await page.getByText(/In an emergency call 112/).boundingBox())!;
-  const button = (await page.getByRole('button', { name: 'Clinic assistant' }).boundingBox())!;
-  expect(number.x + number.width).toBeLessThanOrEqual(button.x);
+  const number = page.getByText(/In an emergency call 112/);
+  await number.scrollIntoViewIfNeeded();
+  const uncovered = await number.evaluate((el) =>
+    [...el.getClientRects()].every((line) =>
+      [0.02, 0.5, 0.98].every((at) => {
+        const top = document.elementFromPoint(line.left + line.width * at, line.top + line.height / 2);
+        return top !== null && (el.contains(top) || top.contains(el));
+      }),
+    ),
+  );
+  expect(uncovered).toBe(true);
 });
