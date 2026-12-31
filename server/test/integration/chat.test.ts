@@ -91,6 +91,23 @@ describe('booking', () => {
     expect((await send('the first one')).all).toContain(reply.quickReplies[0]!.label);
   });
 
+  it('says so when only one time is free', async () => {
+    const doctor = await addDoctor(h, { name: 'Dr Uma Pillai' });
+    const { slots } = (await h.call('GET', `/api/doctors/${doctor.id}/slots?from=2027-01-05&days=1`)).body[0];
+    const free = slots.filter((s: { available: boolean }) => s.available);
+    const others = free.filter(
+      (s: { startAt: string }) => s.startAt !== new Date(at('2027-01-05', '10:30')).toISOString(),
+    );
+    for (const slot of others) await bookDirectly(doctor.id, slot.startAt, (await h.user('patient')).cookie);
+    const { send } = talk(patient.cookie);
+    const ask = await send('book dr pillai tomorrow');
+    expect(ask.all).toContain('There is one free time with Dr Uma Pillai on Tue 5 Jan.');
+    expect(ask.quickReplies.filter((r) => /am|pm/.test(r.label))).toHaveLength(1);
+    const near = await talk(patient.cookie).send('book dr pillai tomorrow at 11:00');
+    expect(near.all).toContain('There is one free time that day:');
+    expect((await send(ask.quickReplies[0]!.text)).all).toContain('at 10:30 am?');
+  });
+
   it('explains when the slot goes while the patient decides', async () => {
     const { send } = talk(patient.cookie);
     await send('book dr khan on thursday at 4pm');
