@@ -3,6 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@t
 import { Copy, KeyRound, Pencil, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api.ts';
+import { describeDetails, words } from '../lib/audit.ts';
 import { dayTime } from '../lib/format.ts';
 import { useSession, useTimezone } from '../lib/session.ts';
 import { useSubmit } from '../lib/submit.ts';
@@ -266,16 +267,6 @@ export function AdminStaff() {
   );
 }
 
-const words = (value: string) => value.replace(/[._]/g, ' ').replace(/^./, (c) => c.toUpperCase());
-
-/** Codes such as walk_in read as words. Anything a person typed is left alone. */
-const plain = (v: unknown): string =>
-  Array.isArray(v)
-    ? v.map(plain).join(', ')
-    : /^[a-z]+(_[a-z]+)+$/.test(String(v))
-      ? String(v).replaceAll('_', ' ')
-      : String(v);
-
 const CHANGES: Record<string, string> = {
   'queue.waiting': 'Joined the queue',
   'queue.called': 'Called in',
@@ -337,11 +328,7 @@ export function AdminAudit() {
                         ? `${e.fromStatus ? `${words(e.fromStatus)} → ` : ''}${words(e.toStatus)}`
                         : 'No status change'}
                     </td>
-                    <td className="max-w-md py-2.5 break-words text-muted">
-                      {Object.entries(e.details)
-                        .map(([k, v]) => `${words(k.replace(/([A-Z])/g, ' $1').toLowerCase())}: ${plain(v)}`)
-                        .join(', ') || 'None'}
-                    </td>
+                    <td className="max-w-md py-2.5 break-words text-muted">{describeDetails(e.details)}</td>
                   </tr>
                 ))}
               </tbody>
