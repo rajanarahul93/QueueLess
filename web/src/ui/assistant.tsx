@@ -1,8 +1,9 @@
 import type { ChatReply } from '@queueless/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { MessageCircle, SendHorizontal, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../lib/api.ts';
+import { useSubmit } from '../lib/submit.ts';
 
 interface Line {
   id: number;
@@ -45,8 +46,9 @@ export function Assistant({ raised }: { raised: boolean }) {
   const add = (from: Line['from'], texts: string[], tone: Line['tone'] = 'normal') =>
     setLines((old) => [...old, ...texts.map((text) => ({ id: nextId.current++, from, text, tone }))]);
 
-  const send = useMutation({
-    mutationFn: (text: string) => api.post<ChatReply>('/api/chat', { sessionId: session.current, text }),
+  const send = useSubmit({
+    mutationFn: (text: string, attempt) =>
+      api.post<ChatReply>('/api/chat', { sessionId: session.current, text }, attempt),
     onMutate: (text) => {
       add('patient', [text]);
       setDraft('');

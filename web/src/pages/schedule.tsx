@@ -1,11 +1,12 @@
 import type { Conflict, DoctorSchedule, WeeklyRule } from '@queueless/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { z } from 'zod';
-import { api, ApiError } from '../lib/api.ts';
+import { api, ApiError, type Attempt } from '../lib/api.ts';
 import { day, dayTime, localDate, time } from '../lib/format.ts';
 import { useSession, useTimezone } from '../lib/session.ts';
+import { useSubmit } from '../lib/submit.ts';
 import {
   Badge,
   Button,
@@ -28,11 +29,11 @@ type Change =
   | { kind: 'add'; body: Record<string, string> }
   | { kind: 'remove'; id: string };
 
-const send = (doctorId: string, change: Change, confirm: boolean): Promise<DoctorSchedule> => {
+const send = (doctorId: string, change: Change, confirm: boolean, attempt: Attempt): Promise<DoctorSchedule> => {
   const base = `/api/doctors/${doctorId}`;
-  if (change.kind === 'weekly') return api.put(`${base}/schedule`, { rules: change.rules, confirm });
-  if (change.kind === 'add') return api.post(`${base}/exceptions`, { ...change.body, confirm });
-  return api.delete(`${base}/exceptions/${change.id}?confirm=${confirm}`);
+  if (change.kind === 'weekly') return api.put(`${base}/schedule`, { rules: change.rules, confirm }, attempt);
+  if (change.kind === 'add') return api.post(`${base}/exceptions`, { ...change.body, confirm }, attempt);
+  return api.delete(`${base}/exceptions/${change.id}?confirm=${confirm}`, attempt);
 };
 
 const timeField = 'min-h-11 rounded-control border border-line-strong bg-surface px-2';
@@ -132,8 +133,9 @@ export function ScheduleEditor({ doctorId }: { doctorId: string }) {
   });
   const [conflicts, setConflicts] = useState<{ change: Change; list: z.infer<typeof Conflict>[] } | null>(null);
   const [formKey, setFormKey] = useState(0);
-  const save = useMutation({
-    mutationFn: ({ change, confirm }: { change: Change; confirm: boolean }) => send(doctorId, change, confirm),
+  const save = useSubmit({
+    mutationFn: ({ change, confirm }: { change: Change; confirm: boolean }, attempt) =>
+      send(doctorId, change, confirm, attempt),
     onSuccess: (data) => {
       client.setQueryData(key, data);
       void client.invalidateQueries({ queryKey: ['slots', doctorId] });

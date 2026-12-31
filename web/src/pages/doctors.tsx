@@ -1,11 +1,12 @@
 import type { Appointment, DoctorCard } from '@queueless/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, ApiError } from '../lib/api.ts';
 import { dayTime, rupees } from '../lib/format.ts';
 import { useSession, useTimezone } from '../lib/session.ts';
+import { useSubmit } from '../lib/submit.ts';
 import {
   Button,
   Empty,
@@ -105,11 +106,11 @@ export function BookVisit() {
   const tz = useTimezone();
   const [slot, setSlot] = useState<string | null>(null);
   const [reason, setReason] = useState('');
-  const save = useMutation({
-    mutationFn: (startAt: string) =>
+  const save = useSubmit({
+    mutationFn: (startAt: string, attempt) =>
       moving
-        ? api.post<Appointment>(`/api/appointments/${moving}/reschedule`, { startAt })
-        : api.post<Appointment>('/api/appointments', { doctorId: id, startAt, reason }),
+        ? api.post<Appointment>(`/api/appointments/${moving}/reschedule`, { startAt }, attempt)
+        : api.post<Appointment>('/api/appointments', { doctorId: id, startAt, reason }, attempt),
     onSuccess: (visit) => {
       toast(`${moving ? 'Moved to' : 'Booked for'} ${dayTime(visit.startAt, tz)}.`);
       void client.invalidateQueries({ queryKey: ['visits'] });

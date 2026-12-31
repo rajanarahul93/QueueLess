@@ -111,3 +111,63 @@ test('a screen that was offline catches up when it reconnects', async ({ browser
   await expect(doctor.getByText('Missed While Offline')).toBeVisible();
   await expect(doctor.getByText('Live updates are paused')).toBeHidden();
 });
+
+test('repeat submits in one tick send one request, and a retry keeps its key until something changes', async ({
+  browser,
+}) => {
+  const reception = await session(browser, STAFF.reception);
+  await reception.goto('/reception');
+  const sent: { key: string | undefined; name: string }[] = [];
+  let failing = false;
+  await reception.route('**/api/queue/walk-ins', async (route) => {
+    const request = route.request();
+    sent.push({ key: request.headers()['idempotency-key'], name: request.postDataJSON().patientName });
+    if (!failing) return route.continue();
+    // The clinic saves the walk-in, but the answer never reaches the phone.
+    await route.fetch();
+    await route.fulfill({ status: 500, json: { error: { code: 'internal', message: 'The answer was lost.' } } });
+  });
+  const addButton = reception.getByRole('button', { name: 'Add to queue' });
+  const submitThreeTimes = () =>
+    addButton.evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+      button.click();
+    });
+  const inQueues = async (name: string) =>
+    ((await (await reception.request.get('/api/queues')).json()) as { waiting: { patientName: string }[] }[])
+      .flatMap((q) => q.waiting)
+      .filter((e) => e.patientName === name).length;
+
+  await reception.getByRole('button', { name: 'Add walk-in' }).click();
+  await reception.getByLabel('Patient name').fill('Same Tick');
+  await submitThreeTimes();
+  await expect(reception.getByRole('heading', { name: /^Token / })).toBeVisible();
+  expect(await inQueues('Same Tick')).toBe(1);
+  expect(sent).toHaveLength(1);
+  await reception.getByRole('button', { name: 'Done' }).click();
+
+  // Same contents after success is a new patient with a new key.
+  await reception.getByRole('button', { name: 'Add walk-in' }).click();
+  await reception.getByLabel('Patient name').fill('Same Tick');
+  failing = true;
+  await addButton.click();
+  await expect(reception.getByRole('alert')).toHaveText('The answer was lost.');
+  // Pressing again after a lost answer repeats the same attempt, so nobody is added twice.
+  await addButton.click();
+  await expect.poll(() => sent.length).toBe(3);
+  await expect(addButton).toBeEnabled();
+  expect(await inQueues('Same Tick')).toBe(2);
+  // Changed contents are a different attempt.
+  failing = false;
+  await reception.getByLabel('Patient name').fill('Someone Else');
+  await addButton.click();
+  await expect(reception.getByRole('heading', { name: /^Token / })).toBeVisible();
+  expect(await inQueues('Someone Else')).toBe(1);
+
+  const [first, second, retry, changed] = sent.map((s) => s.key);
+  expect(first).toMatch(/^[0-9a-f]{32}$/);
+  expect(second).not.toBe(first);
+  expect(retry).toBe(second);
+  expect(changed).not.toBe(second);
+});

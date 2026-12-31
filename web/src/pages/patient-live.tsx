@@ -1,5 +1,5 @@
 import type { Appointment, QueueEntry, Tracking } from '@queueless/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QrCode } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -8,6 +8,7 @@ import { localDate, time } from '../lib/format.ts';
 import { useNow } from '../lib/hooks.ts';
 import { useLiveInterval } from '../lib/live.ts';
 import { useClinic, useTimezone } from '../lib/session.ts';
+import { useSubmit } from '../lib/submit.ts';
 import { Button, Empty, ErrorState, FormError, LinkButton, Loading, PageTitle } from '../ui/kit.tsx';
 import { TicketCard } from '../ui/ticket.tsx';
 import { toast } from '../ui/toast.tsx';
@@ -55,8 +56,9 @@ export function CheckIn() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const visits = useQuery({ queryKey: ['visits'], queryFn: () => api.get<Appointment[]>('/api/appointments/mine') });
-  const checkIn = useMutation({
-    mutationFn: (appointmentId: string) => api.post<QueueEntry>('/api/check-in', { code, appointmentId }),
+  const checkIn = useSubmit({
+    mutationFn: (appointmentId: string, attempt) =>
+      api.post<QueueEntry>('/api/check-in', { code, appointmentId }, attempt),
     onSuccess: (entry) => {
       toast(`You’re checked in. Your token is ${entry.token}.`);
       void client.invalidateQueries({ queryKey: ['visits'] });

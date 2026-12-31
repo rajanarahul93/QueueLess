@@ -1,9 +1,10 @@
 import type { Appointment, AppointmentStatus } from '@queueless/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../lib/api.ts';
 import { day, dayTime, time } from '../lib/format.ts';
 import { useClinic, useTimezone } from '../lib/session.ts';
+import { useSubmit } from '../lib/submit.ts';
 import {
   Badge,
   Button,
@@ -31,8 +32,8 @@ const STATUS: Record<AppointmentStatus, { label: string; tone: 'neutral' | 'bran
 function CancelDialog({ visit, onClose }: { visit: Appointment; onClose: () => void }) {
   const tz = useTimezone();
   const client = useQueryClient();
-  const cancel = useMutation({
-    mutationFn: () => api.post(`/api/appointments/${visit.id}/cancel`),
+  const cancel = useSubmit({
+    mutationFn: (_: void, attempt) => api.post(`/api/appointments/${visit.id}/cancel`, undefined, attempt),
     onSuccess: () => {
       toast('Visit cancelled.');
       void client.invalidateQueries({ queryKey: ['visits'] });

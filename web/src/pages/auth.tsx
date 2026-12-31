@@ -1,9 +1,10 @@
 import type { User } from '@queueless/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api.ts';
 import { HOME, useSession } from '../lib/session.ts';
+import { useSubmit } from '../lib/submit.ts';
 import { Button, fieldError, FormError, formValues, Input, PageTitle } from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
 
@@ -32,8 +33,8 @@ function useAuthForm(url: string) {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
-  const mutation = useMutation({
-    mutationFn: (values: Record<string, string>) => api.post<User>(url, values),
+  const mutation = useSubmit({
+    mutationFn: (values: Record<string, string>, attempt) => api.post<User>(url, values, attempt),
     onSuccess: (user) => {
       // Update the user in place: the header and live connection are watching this entry. Clearing the whole
       // cache would detach them, and they would go on showing a guest.
@@ -146,8 +147,8 @@ export function ResetPassword() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [token] = useState(() => window.location.hash.slice(1));
-  const mutation = useMutation({
-    mutationFn: (password: string) => api.post('/api/auth/reset', { token, password }),
+  const mutation = useSubmit({
+    mutationFn: (password: string, attempt) => api.post('/api/auth/reset', { token, password }, attempt),
     onSuccess: async () => {
       // The server ends that person's sessions, which may include the one in this browser.
       await client.invalidateQueries({ queryKey: ['me'] });

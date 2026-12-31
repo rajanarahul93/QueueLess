@@ -1,7 +1,8 @@
 import type { DisplayLink, Settings } from '@queueless/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.ts';
 import { useClinic } from '../lib/session.ts';
+import { useSubmit } from '../lib/submit.ts';
 import {
   Button,
   ErrorState,
@@ -44,11 +45,12 @@ const NUMERIC = new Set<Key>(RULES.map(([key]) => key));
 export function AdminSettings() {
   const clinic = useClinic();
   const client = useQueryClient();
-  const save = useMutation({
-    mutationFn: (values: Record<string, string>) =>
+  const save = useSubmit({
+    mutationFn: (values: Record<string, string>, attempt) =>
       api.put<Settings>(
         '/api/clinic',
         Object.fromEntries(Object.entries(values).map(([k, v]) => [k, NUMERIC.has(k as Key) ? Number(v) : v])),
+        attempt,
       ),
     onSuccess: (settings) => {
       client.setQueryData(['clinic'], settings);
@@ -109,8 +111,8 @@ export function AdminSettings() {
 function DisplayPanel() {
   const client = useQueryClient();
   const link = useQuery({ queryKey: ['display-link'], queryFn: () => api.get<DisplayLink>('/api/display/link') });
-  const replace = useMutation({
-    mutationFn: () => api.post<DisplayLink>('/api/display/link'),
+  const replace = useSubmit({
+    mutationFn: (_: void, attempt) => api.post<DisplayLink>('/api/display/link', undefined, attempt),
     onSuccess: (next) => {
       client.setQueryData(['display-link'], next);
       toast('New link created. Open it on the waiting-room screen.');

@@ -16,12 +16,29 @@ function newKey(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** The key last used for each address, and the contents it was used for. One per form, see useSubmit. */
+export type Attempt = Map<string, { contents: string; key: string }>;
+
+/** The same contents keep their key until the form succeeds. Changed contents get a new one. */
+function keyFor(attempt: Attempt | undefined, address: string, contents: string): string {
+  const last = attempt?.get(address);
+  if (last?.contents === contents) return last.key;
+  const key = newKey();
+  attempt?.set(address, { contents, key });
+  return key;
+}
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const RETRYABLE = new Set([502, 503, 504]);
 
-async function request<T>(method: string, url: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
+async function request<T>(
+  method: string,
+  url: string,
+  body?: unknown,
+  { headers, attempt: tried }: { headers?: Record<string, string> | undefined; attempt?: Attempt | undefined } = {},
+): Promise<T> {
   // One key per user action: every retry below repeats the same action, never a new one.
-  const key = method === 'GET' ? undefined : newKey();
+  const key = method === 'GET' ? undefined : keyFor(tried, `${method} ${url}`, JSON.stringify(body) ?? '');
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(url, {
       method,
@@ -54,8 +71,8 @@ async function request<T>(method: string, url: string, body?: unknown, headers?:
 }
 
 export const api = {
-  get: <T>(url: string, headers?: Record<string, string>) => request<T>('GET', url, undefined, headers),
-  post: <T>(url: string, body?: unknown) => request<T>('POST', url, body),
-  put: <T>(url: string, body: unknown) => request<T>('PUT', url, body),
-  delete: <T>(url: string) => request<T>('DELETE', url),
+  get: <T>(url: string, headers?: Record<string, string>) => request<T>('GET', url, undefined, { headers }),
+  post: <T>(url: string, body?: unknown, attempt?: Attempt) => request<T>('POST', url, body, { attempt }),
+  put: <T>(url: string, body: unknown, attempt?: Attempt) => request<T>('PUT', url, body, { attempt }),
+  delete: <T>(url: string, attempt?: Attempt) => request<T>('DELETE', url, undefined, { attempt }),
 };
