@@ -82,7 +82,17 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
   });
   await app.register(swagger, {
     openapi: {
-      info: { title: 'QueueLess API', version: '1.0.0', description: 'Live queue and appointments for clinics.' },
+      info: {
+        title: 'QueueLess API',
+        version: '1.0.0',
+        description: `Live queue and appointments for clinics.
+
+Errors look like \`{"error":{"code","message"}}\`: 400 for input that cannot be used, 409 when it conflicts with
+existing visits, 429 for too many requests, and 502, 503 or 504 while the system is briefly unavailable.
+
+Send an \`Idempotency-Key\` with every change. After no answer, or a 502, 503 or 504, repeat the request with the
+same key: a change that was already saved returns its first answer.`,
+      },
     },
     transform: documentRoute,
   });
