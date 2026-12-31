@@ -52,6 +52,8 @@ docker compose exec -T db pg_restore -U queueless -d queueless --clean --if-exis
 ## Monitoring
 
 - `/health/live` answers when the process is running. `/health/ready` also checks the database.
+- Each container keeps at most 50 MB of logs.
+- Notifications are deleted after 90 days. The audit log is kept, at about 300 MB per million rows.
 - Logs are one JSON object per line, with a request ID that is also returned in the `X-Request-Id` header: `docker compose logs api1 api2`.
 
 ## Before real patients use it

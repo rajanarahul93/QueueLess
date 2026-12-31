@@ -149,4 +149,59 @@ Test data for the timings: 124,396 appointments, 100,909 queue entries, 1,000,00
 
 ## Outcomes
 
-To be completed after the fixes.
+| Finding | Outcome |
+| --- | --- |
+| H1 to H6 | Fixed. H1 is checked by `npm run test:failure`, which replaces both servers and gives their old addresses to something else. |
+| M1 to M13 | Fixed. M2 is checked by restarting PostgreSQL under load. |
+| L1 to L9 | Fixed. L6, L7 and L8 were found by reading and have no test that fails without them. |
+| L10 | Deferred. The index costs 84 MB per million rows and slows nothing measured, and it is what a "history of this visit" page would need. I did not measure the app without it. |
+| L11 | Rejected. Removing an unused column gains nothing worth a migration. |
+
+`server/test/integration/reliability.test.ts` has 16 tests for these faults. 15 fail on the old code. The other checks that the faster doctor list still finds a free slot after a full first week.
+
+### Before and after
+
+Two runs before and two after, 10 connections, on an Apple M5 (10 cores, 16 GB) that also ran the servers and other programs. The second "after" run was on a visibly busier machine: even unchanged endpoints ran at about half speed, so its figures understate the gain.
+
+| Endpoint | Median before | Median after | 95% before | 95% after | Requests/s before | Requests/s after |
+| --- | --- | --- | --- | --- | --- | --- |
+| Reception queues, all doctors | 381 to 428 ms | 51 to 97 ms | 696 to 897 ms | 80 to 166 ms | 20 to 23 | 94 to 182 |
+| Waiting-room display | 320 to 360 ms | 38 to 58 ms | 484 to 542 ms | 55 to 94 ms | 25 to 29 | 160 to 251 |
+| Queue of a new doctor | 141 to 161 ms | 6 to 11 ms | 309 to 337 ms | 9 to 20 ms | 56 to 60 | 775 to 1522 |
+| Doctor list with next free slot | 251 to 255 ms | 52 to 79 ms | 422 to 497 ms | 82 to 126 ms | 35 to 37 | 115 to 185 |
+| Chatbot, "who is free tomorrow" | 329 to 353 ms | 86 to 124 ms | 527 to 570 ms | 125 to 183 ms | 27 to 29 | 77 to 107 |
+| Patient search | 41 ms | 4 to 5 ms | 63 to 66 ms | 7 to 12 ms | 227 | 1616 to 2740 |
+| Slots, 14 days | 49 to 52 ms | 17 to 32 ms | 66 to 73 ms | 23 to 62 ms | 188 to 198 | 258 to 563 |
+| All reads mixed | 55 to 65 ms | 35 to 38 ms | 306 to 331 ms | 123 to 124 ms | 102 to 106 | 212 to 221 |
+
+No other endpoint changed clearly. The day list (`GET /api/appointments?date`) is slower, 16 ms to 27-48 ms, because it now returns the whole day instead of stopping at 200 patients. Analytics for 30 days still takes 98-194 ms, which is fine for a page only an admin opens. Booking and walk-ins are unchanged within noise.
+
+The load test at full speed, old and new code in turn three times on the busy machine: 374-696 against 441-678 requests/s, so no difference.
+
+**Memory over 10 minutes at 50 requests/s:** flat. Before: 344-374 MiB per server. After: at most 337 MiB, 0 of 28,181 requests failed. One server's reading fell to about 75 MiB once before and twice after. In the later run its log shows one start, no errors and no restart, so it did not crash. The likely cause is Node returning unused memory.
+
+### Failures under load
+
+| Failure, while people were booking | Requests | Retried by the app | Error shown to a user |
+| --- | --- | --- | --- |
+| One API server killed | 778 | 16 | 0 |
+| Killed server started again | 832 | 0 | 0 |
+| PostgreSQL restarted | 653 | 15 | 0 |
+| Every live connection dropped | 762 | 14 | 0 |
+| Both API servers replaced, with new addresses | 792 | 0 | 0 |
+
+631 bookings and 252 walk-ins were confirmed. None were lost, saved twice or double booked. 100 of 100 live connections reconnected and heard the next change. In an earlier run on an overloaded machine, 16 requests failed all three quick retries and needed a second press. Nothing was lost then either.
+
+When a server is killed, requests waiting for it at that moment can get a 504. The web app repeats them with the same Idempotency-Key. Other clients must do the same.
+
+### Considered and rejected
+
+- **`npm audit` warnings about `glob`** (through `@fastify/static` and the API documentation page): not reachable. The package calls it once at startup with a fixed pattern on a fixed folder, never with user input. The suggested fix downgrades the documentation package, and the newest `@fastify/static` still uses this version.
+- **Locking an account after wrong passwords from an attacker:** the login limit can lock out a real user for 15 minutes. Without it, guessing is unlimited.
+- **Two admins switching each other off at the same instant:** needs both to act together, and `create-admin-cli.ts` recovers it.
+- **A consultation that crosses midnight:** closed by the overnight job. The clinic would have to be open at midnight.
+- **Last save wins on the settings page:** one or two admins, and every change is in the audit log.
+- **A limit on live connections per address:** the whole clinic shares one address. nginx allows about 500 open screens (1,024 connections, two per screen). Raise `worker_connections` beyond that.
+- **Public API documentation:** it lists routes, not data, and every route checks permissions.
+- **`TRUNCATE` is not blocked on the audit log:** the demo reset uses it. The app never does.
+- **Redis, queues or another service:** nothing measured needs one.

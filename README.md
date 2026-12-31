@@ -99,7 +99,38 @@ Machine: Apple M5, 10 cores, 16 GB, macOS. Load generator and servers on the sam
 
 100 simultaneous booking requests for one slot: 1 booked, 99 refused, 0 other.
 
-Stopping one API server during steady reads and writes caused 0 failed requests out of 2,442.
+These figures are from a quiet machine, before the backend review. Old and new code were later compared in turn on a busier one, with no clear difference.
+
+### With years of data
+
+`npm run benchmark -- <name>` measures 20 endpoints with 124,000 appointments, 1 million audit rows and 30,000 accounts. These changed most in the [backend review](docs/BACKEND_REVIEW.md):
+
+| Endpoint | Median before | Median after | 95% before | 95% after | Requests/s before | Requests/s after |
+| --- | --- | --- | --- | --- | --- | --- |
+| Reception queues, all doctors | 381 to 428 ms | 51 to 97 ms | 696 to 897 ms | 80 to 166 ms | 20 to 23 | 94 to 182 |
+| Waiting-room display | 320 to 360 ms | 38 to 58 ms | 484 to 542 ms | 55 to 94 ms | 25 to 29 | 160 to 251 |
+| Queue of a new doctor | 141 to 161 ms | 6 to 11 ms | 309 to 337 ms | 9 to 20 ms | 56 to 60 | 775 to 1522 |
+| Doctor list with next free slot | 251 to 255 ms | 52 to 79 ms | 422 to 497 ms | 82 to 126 ms | 35 to 37 | 115 to 185 |
+| Chatbot, "who is free tomorrow" | 329 to 353 ms | 86 to 124 ms | 527 to 570 ms | 125 to 183 ms | 27 to 29 | 77 to 107 |
+| Patient search | 41 ms | 4 to 5 ms | 63 to 66 ms | 7 to 12 ms | 227 | 1616 to 2740 |
+| Slots, 14 days | 49 to 52 ms | 17 to 32 ms | 66 to 73 ms | 23 to 62 ms | 188 to 198 | 258 to 563 |
+| All reads mixed | 55 to 65 ms | 35 to 38 ms | 306 to 331 ms | 123 to 124 ms | 102 to 106 | 212 to 221 |
+
+Two runs before and two after, 10 connections, on an Apple M5 (10 cores, 16 GB) that also ran the servers and other programs. The second "after" run was on a visibly busier machine: even unchanged endpoints ran at about half speed, so its figures understate the gain.
+
+### When something breaks
+
+`npm run test:failure` breaks parts of the system while people book, then compares what they were told with what was saved.
+
+| Failure, while people were booking | Requests | Retried by the app | Error shown to a user |
+| --- | --- | --- | --- |
+| One API server killed | 778 | 16 | 0 |
+| Killed server started again | 832 | 0 | 0 |
+| PostgreSQL restarted | 653 | 15 | 0 |
+| Every live connection dropped | 762 | 14 | 0 |
+| Both API servers replaced, with new addresses | 792 | 0 | 0 |
+
+631 bookings and 252 walk-ins confirmed: 0 lost, 0 saved twice, 0 double bookings.
 
 ### Waiting-time accuracy
 
@@ -126,7 +157,7 @@ npm ci
 npm run check
 ```
 
-That runs lint, type checks, the build, and 341 unit and integration tests. The browser tests cover every role, live updates across separate sessions, and accessibility on every page:
+That runs lint, type checks, the build, and 364 unit and integration tests. The browser tests cover every role, live updates across separate sessions, and accessibility on every page:
 
 ```bash
 npm run test:e2e:install
@@ -140,6 +171,10 @@ The browser and load tests start their own copy of the app, with its own databas
 
 ```bash
 npm run test:load
+```
+
+```bash
+npm run test:failure
 ```
 
 The test copy is stopped afterwards but kept, so its logs can be read. To delete it:
