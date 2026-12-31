@@ -38,6 +38,8 @@
     "test:integration": "vitest run --project integration",
     "check": "npm run lint && npm run typecheck && npm run build && npm test",
     "test:load": "node scripts/load-test.ts",
+    "test:failure": "node scripts/failure-test.ts",
+    "benchmark": "node scripts/benchmark.ts",
     "eval:waits": "node server/src/modules/estimates/evaluate-cli.ts",
     "demo:reset": "docker compose run --rm migrate node server/src/db/reset-cli.ts",
     "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test",
