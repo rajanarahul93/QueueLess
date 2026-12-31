@@ -45,25 +45,26 @@ const documentRoute: typeof jsonSchemaTransform = (input) => {
   return { schema: { ...schema, headers: { type: 'object', properties: { 'Idempotency-Key': key } } }, url };
 };
 
+/** Keeps personal data and secrets out of the logs. */
+export const logOptions = (config: Config) => ({
+  level: config.LOG_LEVEL,
+  base: { instance: config.INSTANCE_ID },
+  // PostgreSQL puts the values of a refused row in "detail".
+  redact: ['req.headers.cookie', 'req.headers.authorization', 'err.detail', 'err.where'],
+  serializers: {
+    // A walk-in's tracking link works like a password, and searches contain patients' names.
+    req: (req: FastifyRequest) => ({
+      method: req.method,
+      url: req.url.replace(/(\/track\/)[^/?]+/, '$1[hidden]').replace(/([?&]q=)[^&]*/g, '$1[hidden]'),
+      remoteAddress: req.ip,
+    }),
+  },
+});
+
 export async function buildApp(config: Config, clock: () => Date = () => new Date()) {
   const { pool, db } = createDb(config.DATABASE_URL, config.DB_POOL_MAX);
   const app = Fastify({
-    logger:
-      config.LOG_LEVEL === 'silent'
-        ? false
-        : {
-            level: config.LOG_LEVEL,
-            base: { instance: config.INSTANCE_ID },
-            redact: ['req.headers.cookie', 'req.headers.authorization'],
-            serializers: {
-              // A walk-in's tracking link works like a password, so it must not reach the logs.
-              req: (req: FastifyRequest) => ({
-                method: req.method,
-                url: req.url.replace(/(\/track\/)[^/?]+/, '$1[hidden]'),
-                remoteAddress: req.ip,
-              }),
-            },
-          },
+    logger: config.LOG_LEVEL === 'silent' ? false : logOptions(config),
     trustProxy: true, // Only nginx can reach the API, and it overwrites X-Forwarded-For.
     bodyLimit: 64 * 1024,
     genReqId: () => randomUUID(),
@@ -123,8 +124,8 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
     }
     const known = error instanceof AppError ? error : fromDatabase(error);
     if (known) {
-      if (known.status === 429)
       if (known.status === 503) req.log.error({ err: error }, 'database unavailable');
+      if (known.status === 429)
         reply.header('Retry-After', String((known.details as { retryAfter: number }).retryAfter));
       return reply
         .code(known.status)
