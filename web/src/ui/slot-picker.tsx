@@ -2,7 +2,7 @@ import type { DaySlots } from '@queueless/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../lib/api.ts';
-import { dateLabel, time } from '../lib/format.ts';
+import { dateLabel, localDate, time } from '../lib/format.ts';
 import { useClinic, useTimezone } from '../lib/session.ts';
 import { Empty, ErrorState, Skeleton } from './kit.tsx';
 
@@ -27,7 +27,7 @@ export function SlotPicker({
   const tz = useTimezone();
   const clinic = useClinic();
   const days = Math.min(31, (clinic.data?.maxDaysAhead ?? 30) + 1);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(value && localDate(new Date(value), tz));
   const query = useQuery({
     queryKey: ['slots', doctorId, days],
     queryFn: () => api.get<DaySlots[]>(`/api/doctors/${doctorId}/slots?days=${days}`),
@@ -51,12 +51,12 @@ export function SlotPicker({
   return (
     <div className="flex flex-col gap-5">
       <fieldset>
-        <legend className="mb-2 text-sm font-semibold">Day</legend>
+        <legend className="mb-2 text-lg font-extrabold">Day</legend>
         <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pt-1 pb-4">
           {query.data.map((d) => (
             <label
               key={d.date}
-              className="relative flex min-w-16 shrink-0 cursor-pointer snap-start flex-col items-center rounded-control border border-line px-2 py-2 transition-colors has-checked:border-brand-600 has-checked:bg-brand-600 has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 has-disabled:cursor-not-allowed has-disabled:border-transparent has-disabled:text-muted"
+              className="relative flex min-w-16 shrink-0 cursor-pointer snap-start flex-col items-center rounded-control px-2 py-2 ring-2 ring-line ring-inset transition-colors hover:ring-ink has-checked:bg-ink has-checked:text-white has-checked:ring-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink has-disabled:cursor-not-allowed has-disabled:text-muted has-disabled:ring-0"
             >
               <input
                 type="radio"
@@ -80,7 +80,7 @@ export function SlotPicker({
         </div>
       </fieldset>
       <fieldset key={current.date} className="animate-rise">
-        <legend className="mb-3 text-sm font-semibold">
+        <legend className="mb-3 text-lg font-extrabold">
           Time on {dateLabel(current.date, { weekday: 'long', day: 'numeric', month: 'long' })}
         </legend>
         <div className="flex flex-col gap-4">
@@ -97,7 +97,7 @@ export function SlotPicker({
                   {slots.map((s) => (
                     <label
                       key={s.startAt}
-                      className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-control border border-line-strong text-sm font-medium transition-colors has-checked:border-brand-600 has-checked:bg-brand-600 has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 has-disabled:cursor-not-allowed has-disabled:border-transparent has-disabled:bg-sunken has-disabled:text-muted has-disabled:line-through"
+                      className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-control font-bold tabular-nums ring-2 ring-line-strong ring-inset transition-colors hover:ring-ink has-checked:bg-ink has-checked:text-white has-checked:ring-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink has-disabled:cursor-not-allowed has-disabled:text-sm has-disabled:font-medium has-disabled:text-muted has-disabled:line-through has-disabled:ring-0"
                     >
                       <input
                         type="radio"

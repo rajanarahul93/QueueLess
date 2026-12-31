@@ -76,7 +76,7 @@ test('a slot taken by someone else is explained and refreshed', async ({ browser
   expect((await first.request.post('/api/appointments', { data: { doctorId: id, startAt } })).status()).toBe(201);
   await second.getByRole('button', { name: 'Book visit' }).click();
   await expect(second.getByRole('alert')).toHaveText('That slot has just been taken. Please choose another.');
-  await expect(second.getByRole('radio', { name: `${name}, taken` })).toBeVisible();
+  await expect(second.getByRole('radio', { name: `${name}, taken`, exact: true })).toBeVisible();
   await expect(second.getByRole('heading', { name: 'Book Dr Grace Fernandes' })).toBeVisible();
 });
 

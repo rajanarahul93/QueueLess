@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api.ts';
 import { HOME, useSession } from '../lib/session.ts';
 import { useSubmit } from '../lib/submit.ts';
-import { Button, fieldError, FormError, formValues, Input, PageTitle } from '../ui/kit.tsx';
+import { Button, fieldError, FormError, formValues, Input, LinkButton, PageTitle } from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
 
 function AuthCard({
@@ -20,10 +20,10 @@ function AuthCard({
   footer?: ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md sm:py-4">
       <PageTitle title={title} intro={intro} />
-      <div className="rounded-panel border border-line bg-surface p-5 sm:p-7">{children}</div>
-      {footer && <p className="mt-5 text-center text-muted">{footer}</p>}
+      <div className="border-t-3 border-ink pt-6">{children}</div>
+      {footer && <p className="mt-6 text-muted">{footer}</p>}
     </div>
   );
 }
@@ -50,7 +50,7 @@ function useAuthForm(url: string) {
   return { mutation, onSubmit, state: location.state as unknown };
 }
 
-const linkClass = 'font-semibold text-brand-700 underline underline-offset-4';
+const linkClass = 'font-bold text-ink underline underline-offset-4';
 
 export function Login() {
   const session = useSession();
@@ -159,9 +159,7 @@ export function ResetPassword() {
   if (!token) {
     return (
       <AuthCard title="Link incomplete" intro="Open the full link you were given, or ask the clinic for a new one.">
-        <Link to="/login" className={linkClass}>
-          Back to log in
-        </Link>
+        <LinkButton to="/login">Back to log in</LinkButton>
       </AuthCard>
     );
   }

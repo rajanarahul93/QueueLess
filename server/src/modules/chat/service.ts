@@ -594,7 +594,7 @@ async function answerDoctors(t: Turn, u: Understood): Promise<Reply> {
           .filter((d) => d.nextSlot)
           .slice(0, 4)
           .map((d) => ({ label: `Book ${d.fullName}`, text: `Book ${d.fullName}` }))
-      : [],
+      : GUEST_MENU.slice(1),
   );
 }
 

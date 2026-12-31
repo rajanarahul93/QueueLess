@@ -17,12 +17,16 @@ for (const [email, paths] of PAGES) {
       const page = await session(browser, email, { mobile });
       // Measure colours at rest, not halfway through a fade.
       await page.emulateMedia({ reducedMotion: 'reduce' });
+      if (mobile) await page.setViewportSize({ width: 360, height: 780 });
+      const { user } = (await (await page.request.get('/api/auth/me')).json()) as { user: { fullName: string } | null };
       const [doctor] = (await (await page.request.get('/api/doctors')).json()) as { id: string }[];
       for (const path of paths) {
         await page.goto(path.replace(':first', doctor!.id));
         await expect(page.getByRole('heading', { level: 1 }).or(page.getByText('Scan the code in'))).toBeVisible();
         if (path.endsWith(':first')) await expect(page.getByRole('group', { name: 'Day', exact: true })).toBeVisible();
         await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+        if (user)
+          await expect(page.getByText(user.fullName, { exact: true }).first(), `${path} names them`).toBeVisible();
         const { violations } = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
           .analyze();

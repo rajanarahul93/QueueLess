@@ -249,3 +249,61 @@ It repeats `LISTEN`, which changes nothing if all is well.
 
 ### PostgreSQL's trigram index for patient search
 - **Rejected:** a search engine, which would be another service holding patient names.
+
+## User interface
+
+### The queue is drawn as a line
+Every screen shows the same picture: the doctor's door at the front, and a stop for each person waiting. The home page and reception show it sideways, and the ticket, reception and doctor's lists show it top to bottom.
+- **Why:** length and place are clear before anyone reads a number, and movement has a meaning, because people move toward the door.
+- **Rejected:** a paper-token design, which showed the patient's number but not how long the queue was, and its red looked like an alarm. A timetable design, where a time next to each person looked more certain than the estimates are. Its keyboard shortcuts and patient search were kept for reception.
+
+### One colour per doctor, always with their letter
+Five colours, all readable with white text. A sixth doctor reuses the first colour, so the letter carries the meaning. Amber, red and green are kept for states and always come with words.
+
+### Strangers on the ticket are tokens or "Waiting"
+The public board names only the next four tokens. The ticket uses them only while the board and the patient's own answer describe the same queue.
+- **Rejected:** a larger API answer, because patients gain nothing from more of other people's tokens.
+
+### Booking starts from a free time
+The doctor list shows each doctor's next free times, and choosing one opens the booking with it selected. The confirmation is part of My visits and disappears if the visit is moved or cancelled.
+- **Cost:** one extra request per doctor on that page.
+
+### Reception's single-letter shortcuts can be switched off
+`M`, `E`, `N` and `L` act only on the patient who has the focus. `/`, `W` and `B` work anywhere outside a form, and one checkbox turns every letter off.
+- **Why:** WCAG 2.1.4. Speech input can trigger single letters by accident.
+
+### "Needs attention" compares doctors with this clinic only
+A doctor is listed when their average wait is at least 25% and 5 minutes above the clinic's, or their no-show rate is at least 25% and 3 percentage points above it.
+- **Why:** both limits together ignore small differences and tiny averages.
+- **Rejected:** fixed targets, because the app does not know what this clinic considers acceptable.
+
+### Overpass, with its height corrected
+A free road-sign typeface, served by the app itself. Its own metrics place capitals above the middle of a button, so the font definition corrects them once instead of each component adding padding.
+- **Cost:** 39.9 KB for the main file, against 29.2 KB for the previous typeface.
+
+### Motion uses only the browser
+Movement uses CSS and the Web Animations API, and changes only position, scale, opacity and clipping.
+- **Rejected:** an animation library, which would add download size for four effects.
+
+### What the redesign cost
+Measured with Lighthouse 13 and the production build on one Mac, with other programs running. Home is the median of three runs, and the other pages are one run each. Staff pages use the desktop preset.
+
+| Page | Performance before | After | Layout shift before | After |
+| --- | --- | --- | --- | --- |
+| Home | 100 | 100 | 0.008 | 0.004 |
+| Doctors | 99 | 98 | 0.029 | 0 |
+| My visits | 98 | 98 | 0.019 | 0 |
+| Reception | 100 | 100 | 0 | 0 |
+| Overview | 100 | 100 | 0.005 | 0 |
+
+Accessibility and best practices stayed at 100, and SEO at 92, on all five.
+
+| Download (gzip, fonts as served) | Before | After |
+| --- | --- | --- |
+| Main script | 111.47 KB | 112.94 KB |
+| Styles | 8.49 KB | 9.68 KB |
+| Main font file | 29.24 KB | 39.91 KB |
+| Reception page | 5.08 KB | 7.14 KB |
+| Overview page | 3.11 KB | 4.06 KB |
+
+The growth is the typeface, reception's search and shortcuts, and the overview's comparison of doctors.

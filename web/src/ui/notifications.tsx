@@ -52,13 +52,13 @@ function PatientBell() {
           setOpen(true);
           if (unread.length > 0) read.mutate();
         }}
-        className="relative grid size-11 place-items-center rounded-control text-muted hover:bg-sunken"
+        className="relative grid size-11 shrink-0 place-items-center rounded-full hover:bg-sunken"
       >
         <Bell aria-hidden className="size-5" />
         {unread.length > 0 && (
           <span
             aria-hidden
-            className="absolute top-1 right-1 grid min-w-4.5 place-items-center rounded-full bg-danger-600 px-1 text-xs font-semibold text-white"
+            className="absolute top-1 right-1 grid min-w-4.5 place-items-center rounded-full bg-danger-600 px-1 text-xs font-bold text-white"
           >
             {unread.length}
           </span>
@@ -76,7 +76,7 @@ function PatientBell() {
             <ul className="divide-y divide-line">
               {query.data?.map((n) => (
                 <li key={n.id} className="py-3">
-                  <p className="font-semibold">{n.title}</p>
+                  <p className="font-bold">{n.title}</p>
                   <p>{n.body}</p>
                   <p className="mt-0.5 text-sm text-muted">{dayTime(n.createdAt, tz)}</p>
                 </li>

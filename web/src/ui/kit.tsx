@@ -2,6 +2,7 @@ import { CloudOff, LoaderCircle, Lock, TriangleAlert, X, type LucideIcon } from 
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -12,15 +13,17 @@ import {
 import { Link, type LinkProps } from 'react-router';
 import { ApiError } from '../lib/api.ts';
 
-type Variant = 'primary' | 'secondary' | 'quiet' | 'danger';
+type Variant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'inverse';
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-900',
-  secondary: 'bg-surface text-ink ring-1 ring-inset ring-line-strong hover:bg-brand-50 hover:ring-brand-600',
-  quiet: 'text-brand-700 hover:bg-brand-50',
+  primary: 'bg-ink text-white hover:bg-ink-soft',
+  secondary: 'bg-surface text-ink ring-2 ring-inset ring-ink hover:bg-sunken',
+  quiet: 'text-ink hover:bg-sunken',
   danger: 'bg-danger-600 text-white hover:bg-danger-700',
+  /** On a doctor's colour. */
+  inverse: 'bg-white text-ink hover:bg-white/90',
 };
 const buttonClass = (variant: Variant, small: boolean, extra = '') =>
-  `inline-flex items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55 ${small ? 'min-h-9 px-3 text-sm' : 'min-h-11 px-4'} ${VARIANT[variant]} ${extra}`;
+  `inline-flex items-center justify-center gap-2 rounded-full font-bold whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55 ${small ? 'min-h-10 px-4 text-sm' : 'min-h-12 px-5'} ${VARIANT[variant]} ${extra}`;
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -82,7 +85,7 @@ interface FieldShell {
 function Shell({ label, hint, error, id, children }: FieldShell & { id: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold">
+      <label htmlFor={id} className="text-sm font-bold">
         {label}
       </label>
       {children}
@@ -164,10 +167,10 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`min-w-0 rounded-panel border border-line bg-surface p-5 ${className}`}>
+    <section className={`min-w-0 border-t-3 border-ink pt-4 ${className}`}>
       {title && (
-        <header className="mb-4 flex min-h-9 flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{title}</h2>
+        <header className="mb-3 flex min-h-10 flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl">{title}</h2>
           {action}
         </header>
       )}
@@ -183,7 +186,7 @@ export function PageTitle({ title, intro, action }: { title: string; intro?: Rea
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
+        <h1 className="text-title">{title}</h1>
         {intro && <p className="mt-1 max-w-prose text-muted">{intro}</p>}
       </div>
       {action}
@@ -194,21 +197,21 @@ export function PageTitle({ title, intro, action }: { title: string; intro?: Rea
 type BadgeTone = 'neutral' | 'brand' | 'amber' | 'danger' | 'good';
 const BADGE: Record<BadgeTone, string> = {
   neutral: 'bg-sunken text-ink',
-  brand: 'bg-brand-50 text-brand-700',
+  brand: 'bg-ink text-white',
   amber: 'bg-amber-50 text-amber-800',
   danger: 'bg-danger-50 text-danger-700',
   good: 'bg-good-50 text-good-700',
 };
 export const Badge = ({ tone = 'neutral', children }: { tone?: BadgeTone; children: ReactNode }) => (
   <span
-    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm font-medium whitespace-nowrap ${BADGE[tone]}`}
+    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm font-bold whitespace-nowrap ${BADGE[tone]}`}
   >
     {children}
   </span>
 );
 
-export const Skeleton = ({ className = 'h-24' }: { className?: string }) => (
-  <div aria-hidden className={`animate-pulse rounded-panel bg-sunken ${className}`} />
+export const Skeleton = ({ className = 'h-16' }: { className?: string }) => (
+  <div aria-hidden className={`animate-pulse rounded-control bg-sunken ${className}`} />
 );
 export const Loading = ({ rows = 3 }: { rows?: number }) => (
   <div role="status" aria-label="Loading" className="flex flex-col gap-3">
@@ -218,30 +221,42 @@ export const Loading = ({ rows = 3 }: { rows?: number }) => (
   </div>
 );
 
+/** Nothing here, and nothing wrong: an empty stop on the line, and what happens next. */
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-panel border border-dashed border-line-strong px-5 py-10 text-center">
-      <p className="font-semibold">{title}</p>
-      {children && <p className="mx-auto mt-1 max-w-prose text-muted">{children}</p>}
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    <div className="flex gap-4 py-4">
+      <span aria-hidden className="mt-0.5 size-5 shrink-0 rounded-full border-4 border-line-strong" />
+      <div>
+        <p className="font-bold">{title}</p>
+        {children && <p className="mt-0.5 max-w-prose text-muted">{children}</p>}
+        {action && <div className="mt-4">{action}</div>}
+      </div>
     </div>
   );
 }
 
+/** Something stopped. Offline is amber because nothing is lost, a refusal is neutral, a failure is red. */
 export function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
   const status = error instanceof ApiError ? error.status : undefined;
-  const Icon = status === 0 ? CloudOff : status === 401 || status === 403 ? Lock : TriangleAlert;
+  const refused = status === 401 || status === 403;
+  const Icon = status === 0 ? CloudOff : refused ? Lock : TriangleAlert;
+  const tone =
+    status === 0
+      ? 'border-amber-300 bg-amber-50 text-amber-800'
+      : refused
+        ? 'border-line-strong bg-sunken'
+        : 'border-danger-600 bg-danger-50 text-danger-700';
   return (
-    <div role="alert" className="rounded-panel border border-line bg-surface px-5 py-10 text-center">
-      <Icon aria-hidden className="mx-auto mb-3 size-7 text-muted" />
-      <p className="mx-auto max-w-prose font-medium">
-        {error instanceof Error ? error.message : 'Something went wrong.'}
-      </p>
-      {retry && (
-        <Button variant="secondary" className="mt-4" onClick={retry}>
-          Try again
-        </Button>
-      )}
+    <div role="alert" className={`flex gap-3 rounded-r-control border-l-4 px-4 py-4 ${tone}`}>
+      <Icon aria-hidden className="mt-0.5 size-5 shrink-0" />
+      <div>
+        <p className="max-w-prose font-bold">{error instanceof Error ? error.message : 'Something went wrong.'}</p>
+        {retry && (
+          <Button variant="secondary" small className="mt-3" onClick={retry}>
+            Try again
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -249,7 +264,10 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
 export function FormError({ error }: { error: unknown }) {
   if (!error) return null;
   return (
-    <p role="alert" className="rounded-control bg-danger-50 px-3 py-2.5 text-sm font-medium text-danger-700">
+    <p
+      role="alert"
+      className="rounded-r-control border-l-4 border-danger-600 bg-danger-50 px-3 py-2.5 font-bold text-danger-700"
+    >
       {error instanceof Error ? error.message : 'Something went wrong.'}
     </p>
   );
@@ -263,7 +281,9 @@ export function FormError({ error }: { error: unknown }) {
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  // A layout effect, because its clean-up runs while the dialog is still in the page. Closing it any later would lose
+  // the focus instead of giving it back.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) {
       dialog.showModal();
@@ -284,13 +304,18 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
         e.preventDefault();
         onClose();
       }}
-      className="m-auto max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-panel bg-surface p-6 text-ink shadow-xl outline-none open:animate-rise"
+      className="m-auto max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-panel bg-surface p-5 text-ink shadow-float outline-none sm:p-6 open:animate-rise"
     >
       <header className="mb-4 flex items-start justify-between gap-4">
-        <h2 id={id} className="text-xl font-semibold">
+        <h2 id={id} className="text-2xl">
           {title}
         </h2>
-        <button type="button" aria-label="Close" onClick={onClose} className="-m-2 rounded-control p-2 hover:bg-sunken">
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={onClose}
+          className="-m-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-sunken"
+        >
           <X aria-hidden className="size-5" />
         </button>
       </header>
