@@ -240,7 +240,9 @@ describe('a message about suicide', () => {
 describe('access', () => {
   it('lets guests ask, but not act', async () => {
     const { send } = talk();
-    expect((await send('which doctors are available')).all).toContain('Dr Kavita Iyer');
+    const doctors = await send('which doctors are available');
+    expect(doctors.all).toContain('Dr Kavita Iyer');
+    expect(doctors.quickReplies.map((r) => r.text)).toEqual(['Opening hours', 'Fees', 'Where are you?']);
     expect((await send('book dr iyer tomorrow at 10')).all).toContain('log in');
     expect((await send('yes')).changed).toBe(false);
   });
