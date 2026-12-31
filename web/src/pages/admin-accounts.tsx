@@ -140,7 +140,7 @@ function EditUser({ user, onClose }: { user: User; onClose: () => void }) {
           <p className="text-sm text-muted">You cannot deactivate your own account.</p>
         ) : (
           <label className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" name="isActive" defaultChecked={user.isActive} className="size-5 accent-brand-600" />
+            <input type="checkbox" name="isActive" defaultChecked={user.isActive} className="size-5 accent-ink" />
             <span>
               Account is active
               <span className="block text-sm text-muted">Turning this off logs the person out immediately.</span>
@@ -156,14 +156,20 @@ function EditUser({ user, onClose }: { user: User; onClose: () => void }) {
 }
 
 export function AdminStaff() {
-  const [role, setRole] = useState<Role>('receptionist');
+  const [role, setRole] = useState<Role | 'staff'>('staff');
   const [q, setQ] = useState('');
   const [dialog, setDialog] = useState<
     { kind: 'create' } | { kind: 'edit'; user: User } | { kind: 'link'; name: string; link: ResetLink } | null
   >(null);
   const users = useQuery({
     queryKey: ['users', role, q],
-    queryFn: () => api.get<User[]>(`/api/users?${new URLSearchParams({ role, ...(q ? { q } : {}) })}`),
+    queryFn: async () => {
+      const roles: Role[] = role === 'staff' ? ['admin', 'doctor', 'receptionist'] : [role];
+      const lists = await Promise.all(
+        roles.map((r) => api.get<User[]>(`/api/users?${new URLSearchParams({ role: r, ...(q ? { q } : {}) })}`)),
+      );
+      return lists.flat();
+    },
     placeholderData: keepPreviousData,
   });
   const reset = useSubmit({
@@ -185,7 +191,8 @@ export function AdminStaff() {
       />
       <Panel>
         <div className="mb-4 grid gap-4 sm:grid-cols-[14rem_1fr]">
-          <Select label="Show" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+          <Select label="Show" value={role} onChange={(e) => setRole(e.target.value as Role | 'staff')}>
+            <option value="staff">All staff</option>
             <option value="receptionist">Receptionists</option>
             <option value="doctor">Doctors</option>
             <option value="admin">Admins</option>
@@ -210,11 +217,11 @@ export function AdminStaff() {
             {users.data.map((user) => (
               <li key={user.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                 <div className="min-w-0 flex-1 basis-56">
-                  <p className="font-semibold">
+                  <p className="font-bold">
                     {user.fullName} {!user.isActive && <Badge tone="danger">Inactive</Badge>}
                   </p>
                   <p className="truncate text-sm text-muted">
-                    {user.email} · {user.phone ?? 'No phone'}
+                    {ROLE_LABEL[user.role]}, {user.email}, {user.phone ?? 'No phone'}
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -261,6 +268,14 @@ export function AdminStaff() {
 
 const words = (value: string) => value.replace(/[._]/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
+/** Codes such as walk_in read as words. Anything a person typed is left alone. */
+const plain = (v: unknown): string =>
+  Array.isArray(v)
+    ? v.map(plain).join(', ')
+    : /^[a-z]+(_[a-z]+)+$/.test(String(v))
+      ? String(v).replaceAll('_', ' ')
+      : String(v);
+
 const CHANGES: Record<string, string> = {
   'queue.waiting': 'Joined the queue',
   'queue.called': 'Called in',
@@ -295,8 +310,8 @@ export function AdminAudit() {
           <Empty title="No changes recorded yet" />
         ) : (
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Audit log entries">
-            <table className="w-full min-w-3xl text-left text-sm">
-              <thead className="text-muted">
+            <table className="w-full text-left text-sm max-md:block md:min-w-3xl">
+              <thead className="text-muted max-md:sr-only">
                 <tr>
                   {['When', 'Who', 'Change', 'Status', 'Details'].map((h) => (
                     <th key={h} scope="col" className="border-b border-line py-2 pr-4 font-medium">
@@ -305,9 +320,12 @@ export function AdminAudit() {
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-md:block">
                 {entries.map((e) => (
-                  <tr key={e.id} className="border-b border-line align-top last:border-0">
+                  <tr
+                    key={e.id}
+                    className="border-b border-line align-top last:border-0 max-md:block max-md:py-3 max-md:*:block max-md:*:py-0.5"
+                  >
                     <td className="py-2.5 pr-4 whitespace-nowrap">{dayTime(e.at, tz)}</td>
                     <td className="py-2.5 pr-4">
                       {e.actorName}
@@ -321,8 +339,8 @@ export function AdminAudit() {
                     </td>
                     <td className="max-w-md py-2.5 break-words text-muted">
                       {Object.entries(e.details)
-                        .map(([k, v]) => `${words(k)}: ${Array.isArray(v) ? v.join(', ') : String(v)}`)
-                        .join(' · ') || 'None'}
+                        .map(([k, v]) => `${words(k.replace(/([A-Z])/g, ' $1').toLowerCase())}: ${plain(v)}`)
+                        .join(', ') || 'None'}
                     </td>
                   </tr>
                 ))}

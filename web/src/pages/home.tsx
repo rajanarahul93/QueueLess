@@ -1,81 +1,118 @@
 import type { DisplayBoard } from '@queueless/shared';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../lib/api.ts';
-import { useLiveInterval } from '../lib/live.ts';
-import { useSession, useClinic, HOME } from '../lib/session.ts';
-import { LinkButton } from '../ui/kit.tsx';
+import { Link } from 'react-router';
+import { dayTime, localDate, time } from '../lib/format.ts';
+import { useDoctors } from '../lib/doctors.ts';
+import { HOME, useClinic, useSession, useTimezone } from '../lib/session.ts';
+import { routeOf } from '../lib/route.ts';
+import { LinkButton, Skeleton } from '../ui/kit.tsx';
+import { QueueTrack, RouteBadge, useBoard } from '../ui/line.tsx';
 
 export function Home() {
   const { data: user } = useSession();
-  const clinic = useClinic();
   return (
-    <section className="grid items-start gap-10 py-6 sm:py-12 lg:grid-cols-[1.25fr_1fr] lg:gap-14">
-      <div>
-        <h1 className="max-w-2xl text-4xl leading-[1.08] font-semibold sm:text-5xl xl:text-6xl">
-          Know when to walk in, not how long to sit.
-        </h1>
-        <p className="mt-5 max-w-xl text-lg text-muted">
-          Book a visit at {clinic.data?.name ?? 'the clinic'}, check in when you arrive and follow your place in the
-          queue from your phone.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          {user ? (
-            <LinkButton to={HOME[user.role]}>Open my page</LinkButton>
-          ) : (
-            <LinkButton to="/signup">Create an account</LinkButton>
-          )}
-          <LinkButton to="/doctors" variant="secondary">
-            See doctors and times
-          </LinkButton>
+    <>
+      <section className="grid items-end gap-x-16 gap-y-5 pb-8 lg:grid-cols-[1.35fr_1fr]">
+        <h1 className="text-hero">See the clinic’s queue before you leave home</h1>
+        <div>
+          <p className="max-w-[40ch] text-lg text-muted">
+            Book a time, check in when you arrive, and watch your place move up on your phone.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <LinkButton to="/doctors">Book a visit</LinkButton>
+            {user ? (
+              <LinkButton to={HOME[user.role]} variant="secondary">
+                Open my page
+              </LinkButton>
+            ) : (
+              <LinkButton to="/login" variant="secondary">
+                I have a booking
+              </LinkButton>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
       <NowAtTheClinic />
-    </section>
+    </>
   );
 }
 
 /** The same live tokens as the waiting-room screen, so patients can look before they leave home. */
 function NowAtTheClinic() {
-  const board = useQuery({
-    queryKey: ['display', ''],
-    queryFn: () => api.get<DisplayBoard>('/api/display'),
-    refetchInterval: useLiveInterval(),
-  });
-  // The page works without it, so a failure here stays quiet instead of alarming a visitor.
-  if (board.isError && !board.data) return null;
+  const board = useBoard();
+  const clinic = useClinic();
+  const waiting = board.data?.doctors.reduce((sum, d) => sum + d.waitingCount, 0);
   return (
-    <section aria-labelledby="now" className="overflow-hidden rounded-panel bg-brand-900 text-white">
-      <h2 id="now" className="px-5 pt-5 pb-3 text-lg font-semibold">
-        At the clinic now
-      </h2>
-      <ul className="divide-y divide-white/15 px-5 pb-3" aria-busy={board.isPending}>
-        {board.isPending
-          ? Array.from({ length: 5 }, (_, i) => <li key={i} className="h-17" />)
-          : board.data?.doctors.map((d) => (
-              <li key={d.doctorId} className="flex h-17 items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{d.doctorName}</p>
-                  <p className="text-sm text-brand-100">
-                    {d.waitingCount === 0 ? 'No one waiting' : `${d.waitingCount} waiting`}
-                  </p>
-                </div>
-                {d.current && (
-                  <p key={d.current.token} className="animate-rise text-right text-sm text-brand-100">
-                    Now seeing
-                    <span className="token block text-2xl text-white">{d.current.token}</span>
-                  </p>
-                )}
-              </li>
-            ))}
-      </ul>
+    <section aria-labelledby="now">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-t-3 border-ink py-3.5">
+        <h2 id="now" className="text-xl">
+          {clinic.data?.name ?? 'The clinic'}, right now
+        </h2>
+        <span className="text-muted">{waiting === undefined ? '\u00a0' : `${waiting} waiting`}</span>
+      </div>
+      {board.isError && !board.data ? (
+        <p className="border-t border-line py-6 text-muted">
+          The live queue cannot be shown at the moment. You can still book a visit.
+        </p>
+      ) : (
+        <ul aria-busy={board.isPending}>
+          {board.data
+            ? board.data.doctors.map((d) => <DoctorRow key={d.doctorId} doctor={d} />)
+            : Array.from({ length: 5 }, (_, i) => (
+                <li key={i} className={ROW}>
+                  <Skeleton className="h-19 lg:col-span-3" />
+                </li>
+              ))}
+        </ul>
+      )}
     </section>
+  );
+}
+
+const ROW =
+  'grid min-h-38 grid-cols-[1fr_auto] items-center gap-x-3 border-t border-line py-3 lg:min-h-24 lg:grid-cols-[17rem_1fr_10rem] lg:gap-x-6';
+
+function DoctorRow({ doctor: d }: { doctor: DisplayBoard['doctors'][number] }) {
+  const tz = useTimezone();
+  const card = useDoctors().data?.find((x) => x.id === d.doctorId);
+  const free = card?.nextSlot;
+  const today = free && localDate(new Date(free), tz) === localDate(new Date(), tz);
+  return (
+    <li data-route={routeOf(card?.tokenPrefix ?? d.current?.token ?? d.next[0] ?? 'A')} className={ROW}>
+      <div className="flex min-w-0 items-center gap-3">
+        <RouteBadge prefix={card?.tokenPrefix ?? ''} />
+        <div className="min-w-0">
+          <h3 className="truncate text-base/tight sm:text-lg/tight">{d.doctorName}</h3>
+          <p className="truncate text-sm text-muted">{card?.specialty ?? '\u00a0'}</p>
+        </div>
+      </div>
+      <div className="max-lg:order-last max-lg:col-span-2">
+        <QueueTrack doctor={d} />
+      </div>
+      <div className="text-right">
+        <p className="font-bold">{d.waitingCount === 0 ? 'No wait' : `${d.waitingCount} waiting`}</p>
+        {free ? (
+          <Link
+            to={`/doctors/${d.doctorId}?at=${encodeURIComponent(free)}`}
+            className="inline-flex min-h-10 items-center text-sm font-bold underline underline-offset-4"
+          >
+            <span className="max-sm:hidden">Book from&nbsp;</span>
+            <span className="sm:hidden">From&nbsp;</span>
+            {today ? time(free, tz) : dayTime(free, tz).split(',')[0]}
+            <span className="sr-only"> with {d.doctorName}</span>
+          </Link>
+        ) : (
+          <p className="min-h-10 text-sm text-muted">{card ? 'No free times' : '\u00a0'}</p>
+        )}
+      </div>
+    </li>
   );
 }
 
 export function NotFound() {
   return (
-    <div className="py-16 text-center">
-      <h1 className="text-2xl font-semibold">We could not find that page</h1>
+    <div className="max-w-lg py-14">
+      <span aria-hidden className="mb-5 block h-2 w-24 rounded-full bg-line-strong" />
+      <h1 className="text-title">We could not find that page</h1>
       <p className="mt-2 text-muted">The link may be old or mistyped.</p>
       <LinkButton to="/" className="mt-6">
         Go to the home page

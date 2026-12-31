@@ -1,6 +1,6 @@
 import type { DisplayLink, Settings } from '@queueless/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../lib/api.ts';
+import { api, ApiError } from '../lib/api.ts';
 import { useClinic } from '../lib/session.ts';
 import { useSubmit } from '../lib/submit.ts';
 import {
@@ -13,6 +13,7 @@ import {
   Loading,
   PageTitle,
   Panel,
+  Select,
   Textarea,
 } from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
@@ -24,7 +25,7 @@ const DETAILS: [Key, string, string?][] = [
   ['phone', 'Reception phone'],
   ['emergencyNumber', 'Emergency number'],
   ['mentalHealthNumber', 'Mental health line', 'Tele-MANAS. The assistant gives it to anyone who mentions suicide'],
-  ['timezone', 'Timezone', 'An IANA name such as Asia/Kolkata'],
+  ['timezone', 'Timezone', 'Every time in the app is shown in this timezone'],
   ['openingHours', 'Opening hours', 'Shown to patients and used by the assistant'],
   ['parkingInfo', 'Parking'],
   ['paymentInfo', 'Payment'],
@@ -42,6 +43,8 @@ const LONG = new Set<Key>(['openingHours', 'parkingInfo', 'paymentInfo', 'whatTo
 const CALLED = new Set<Key>(['emergencyNumber', 'mentalHealthNumber']);
 const NUMERIC = new Set<Key>(RULES.map(([key]) => key));
 
+const ZONES = Intl.supportedValuesOf('timeZone');
+
 export function AdminSettings() {
   const clinic = useClinic();
   const client = useQueryClient();
@@ -57,8 +60,20 @@ export function AdminSettings() {
       toast('Clinic settings saved.');
     },
   });
+  const zoneRefused = save.error instanceof ApiError && save.error.code === 'has_bookings';
   const field = ([key, label, hint]: [Key, string, string?]) => {
     const shared = { label, name: key, defaultValue: clinic.data?.[key], hint, error: fieldError(save.error, key) };
+    if (key === 'timezone') {
+      const current = clinic.data!.timezone;
+      return (
+        <Select key={key} {...shared} error={zoneRefused ? 'Not changed, see below' : shared.error}>
+          {/* Browsers list one name per zone, and the saved one may be an older name for it. */}
+          {[...new Set([current, ...ZONES])].map((zone) => (
+            <option key={zone}>{zone}</option>
+          ))}
+        </Select>
+      );
+    }
     if (LONG.has(key)) return <Textarea key={key} {...shared} />;
     return (
       <Input
@@ -85,7 +100,7 @@ export function AdminSettings() {
         <ErrorState error={clinic.error} retry={() => void clinic.refetch()} />
       ) : (
         <form
-          className="flex flex-col gap-6"
+          className="flex flex-col gap-10"
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate(formValues(e.currentTarget));
@@ -97,10 +112,22 @@ export function AdminSettings() {
           <Panel title="Booking and queue rules">
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{RULES.map(field)}</div>
           </Panel>
-          <FormError error={save.error} />
-          <Button type="submit" busy={save.isPending} className="self-start">
-            Save settings
-          </Button>
+          <div className="sticky bottom-0 z-10 -mx-4 flex flex-col items-start gap-3 border-t border-line bg-surface px-4 py-3">
+            {zoneRefused ? (
+              <div role="alert" className="rounded-r-control border-l-4 border-amber-300 bg-amber-50 px-4 py-3">
+                <p className="font-extrabold text-amber-800">Settings were not saved</p>
+                <p>
+                  {save.error?.message} Choose {clinic.data.timezone} again to save the rest, or change it once every
+                  visit is finished, moved or cancelled.
+                </p>
+              </div>
+            ) : (
+              <FormError error={save.error} />
+            )}
+            <Button type="submit" busy={save.isPending}>
+              Save settings
+            </Button>
+          </div>
         </form>
       )}
       <DisplayPanel />
@@ -119,7 +146,7 @@ function DisplayPanel() {
     },
   });
   return (
-    <Panel title="Waiting-room display" className="mt-6">
+    <Panel title="Waiting-room display" className="mt-10">
       <p className="max-w-prose text-muted">
         Open this link on the waiting-room screen. It shows tokens, never names, and the check-in code. If the link gets
         out, replace it and the old one stops showing the code.
@@ -135,7 +162,7 @@ function DisplayPanel() {
           href={link.data?.url}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-11 items-center rounded-control bg-brand-600 px-4 font-medium text-white hover:bg-brand-700"
+          className="inline-flex min-h-12 items-center rounded-full bg-ink px-5 font-bold text-white hover:bg-ink-soft"
         >
           Open display
         </a>

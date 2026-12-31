@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { api } from '../lib/api.ts';
+import { api, ApiError } from '../lib/api.ts';
 import { rupees } from '../lib/format.ts';
 import { useSubmit } from '../lib/submit.ts';
 import {
@@ -19,14 +19,18 @@ import {
   LinkButton,
   Loading,
   PageTitle,
-  Panel,
 } from '../ui/kit.tsx';
+import { RouteBadge } from '../ui/line.tsx';
 import { toast } from '../ui/toast.tsx';
 import { ResetLinkDialog } from './admin-accounts.tsx';
 import { ScheduleEditor } from './schedule.tsx';
 
 const useAllDoctors = () =>
   useQuery({ queryKey: ['doctors', 'all'], queryFn: () => api.get<Doctor[]>('/api/doctors/all') });
+
+/** Switching off is refused while patients depend on this doctor. */
+const hasOpenVisits = (error: unknown) =>
+  error instanceof ApiError && (error.code === 'has_bookings' || error.code === 'has_queue');
 
 function DoctorForm({
   doctor,
@@ -67,7 +71,7 @@ function DoctorForm({
         }}
       >
         <div className="col-span-2 flex flex-col gap-4">
-          <FormError error={save.error} />
+          {!hasOpenVisits(save.error) && <FormError error={save.error} />}
           <Input
             label="Full name"
             name="fullName"
@@ -128,14 +132,22 @@ function DoctorForm({
         />
         {doctor && (
           <label className="col-span-2 flex min-h-11 items-center gap-3">
-            <input
-              type="checkbox"
-              name="isActive"
-              defaultChecked={doctor.isActive}
-              className="size-5 accent-brand-600"
-            />
+            <input type="checkbox" name="isActive" defaultChecked={doctor.isActive} className="size-5 accent-ink" />
             Accepting patients
           </label>
+        )}
+        {hasOpenVisits(save.error) && (
+          <div role="alert" className="col-span-2 rounded-r-control border-l-4 border-amber-300 bg-amber-50 p-4">
+            <p className="font-extrabold text-amber-800">{doctor?.fullName} is still accepting patients</p>
+            <p className="mt-1">{save.error?.message} Nothing was changed.</p>
+            <p className="mt-1">
+              To stop new bookings first, remove their{' '}
+              <Link to={`/admin/doctors/${doctor?.id}`} className="font-bold underline underline-offset-4">
+                working hours
+              </Link>
+              . Reception then sees every visit that has to move.
+            </p>
+          </div>
         )}
         <Button type="submit" busy={save.isPending} className="col-span-2">
           {doctor ? 'Save changes' : 'Add and get password link'}
@@ -166,43 +178,39 @@ export function AdminDoctors() {
       ) : doctors.data.length === 0 ? (
         <Empty title="No doctors yet">Add your first doctor, then set their weekly hours.</Empty>
       ) : (
-        <Panel>
-          <ul className="divide-y divide-line">
-            {doctors.data.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 py-4 first:pt-0 last:pb-0">
-                <span className="token grid size-12 place-items-center rounded-control bg-brand-50 text-xl text-brand-700">
-                  {d.tokenPrefix}
-                </span>
-                <div className="min-w-0 flex-1 basis-60">
-                  <p className="font-semibold">
-                    {d.fullName} {!d.isActive && <Badge tone="danger">Inactive</Badge>}
-                  </p>
-                  <p className="text-sm text-muted">
-                    {d.specialty} · {d.room} · {d.slotMinutes} min slots · {rupees(d.feeInr)}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <LinkButton
-                    to={`/admin/doctors/${d.id}`}
-                    variant="secondary"
-                    small
-                    aria-label={`Working hours for ${d.fullName}`}
-                  >
-                    Working hours
-                  </LinkButton>
-                  <Button
-                    variant="secondary"
-                    small
-                    aria-label={`Edit ${d.fullName}`}
-                    onClick={() => setDialog({ doctor: d })}
-                  >
-                    Edit
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+        <ul className="divide-y divide-line border-t-3 border-ink">
+          {doctors.data.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 py-4">
+              <RouteBadge prefix={d.tokenPrefix} className="size-11 text-xl" />
+              <div className="min-w-0 flex-1 basis-60">
+                <p className="text-lg font-bold">
+                  {d.fullName} {!d.isActive && <Badge tone="danger">Inactive</Badge>}
+                </p>
+                <p className="text-sm text-muted">
+                  {d.specialty}, {d.room}, {d.slotMinutes} min slots, {rupees(d.feeInr)}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <LinkButton
+                  to={`/admin/doctors/${d.id}`}
+                  variant="secondary"
+                  small
+                  aria-label={`Working hours for ${d.fullName}`}
+                >
+                  Working hours
+                </LinkButton>
+                <Button
+                  variant="secondary"
+                  small
+                  aria-label={`Edit ${d.fullName}`}
+                  onClick={() => setDialog({ doctor: d })}
+                >
+                  Edit
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
       {dialog && 'doctor' in dialog && (
         <DoctorForm
@@ -223,7 +231,7 @@ export function AdminDoctorSchedule() {
   const doctor = useAllDoctors().data?.find((d) => d.id === id);
   return (
     <>
-      <Link to="/admin/doctors" className="mb-4 inline-flex min-h-11 items-center gap-2 font-medium text-brand-700">
+      <Link to="/admin/doctors" className="mb-4 inline-flex min-h-11 items-center gap-2 font-bold">
         <ArrowLeft aria-hidden className="size-4" />
         All doctors
       </Link>

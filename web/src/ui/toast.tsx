@@ -42,7 +42,7 @@ export function Toasts() {
         return (
           <div
             key={id}
-            className={`animate-rise pointer-events-auto flex max-w-md items-start gap-3 rounded-control px-4 py-3 text-sm text-white shadow-lg ${tone === 'error' ? 'bg-danger-700' : 'bg-brand-900'}`}
+            className={`animate-rise pointer-events-auto flex max-w-md items-start gap-3 on-colour rounded-control px-4 py-3 font-medium text-white shadow-float ${tone === 'error' ? 'bg-danger-700' : 'bg-ink'}`}
           >
             <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span>{text}</span>

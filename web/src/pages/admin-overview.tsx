@@ -1,9 +1,14 @@
 import type { Analytics } from '@queueless/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../lib/api.ts';
+import { concerns } from '../lib/attention.ts';
+import { useDoctors } from '../lib/doctors.ts';
 import { dateLabel, minutes, percent } from '../lib/format.ts';
+import { routeOf } from '../lib/route.ts';
 import { Empty, ErrorState, Loading, PageTitle, Panel } from '../ui/kit.tsx';
+import { RouteBadge } from '../ui/line.tsx';
 
 const RANGES = [7, 30, 60];
 
@@ -25,12 +30,12 @@ export function AdminOverview() {
             : '\u00a0'
         }
         action={
-          <fieldset className="flex rounded-control border border-line bg-surface p-1">
+          <fieldset className="flex rounded-full bg-sunken p-1">
             <legend className="sr-only">Period</legend>
             {RANGES.map((n) => (
               <label
                 key={n}
-                className="flex min-h-9 cursor-pointer items-center rounded-lg px-3 text-sm font-medium text-muted has-checked:bg-brand-600 has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600"
+                className="flex min-h-10 cursor-pointer items-center rounded-full px-4 text-sm font-bold text-muted has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
               >
                 <input type="radio" name="days" className="sr-only" checked={days === n} onChange={() => setDays(n)} />
                 {n} days
@@ -46,20 +51,59 @@ export function AdminOverview() {
       ) : data.seen === 0 && data.bookedTotal === 0 ? (
         <Empty title="No visits in this period">Figures appear here once patients have been seen.</Empty>
       ) : (
-        <div className="flex flex-col gap-6" aria-busy={query.isFetching}>
+        <div className="grid gap-x-14 gap-y-10 lg:grid-cols-2" aria-busy={query.isFetching}>
+          <Attention data={data} />
           <Figures data={data} />
-          <Panel title="Average wait by day">
-            <DailyWaits daily={data.daily} />
+          <Panel title="Average wait by doctor">
+            <DoctorBars data={data} kind="wait" />
           </Panel>
-          <Panel title="Peak hours">
+          <Panel title="No-shows by doctor">
+            <DoctorBars data={data} kind="no-show" />
+          </Panel>
+          <Panel title="Average wait by day" className="lg:col-span-2">
+            <DailyWaits daily={data.daily} average={data.averageWaitMinutes} />
+          </Panel>
+          <Panel title="Peak hours" className="lg:col-span-2">
             <PeakHours peak={data.peak} />
           </Panel>
-          <Panel title="By doctor">
+          <Panel title="All figures by doctor" className="lg:col-span-2">
             <DoctorTable doctors={data.doctors} />
           </Panel>
         </div>
       )}
     </>
+  );
+}
+
+/** The page opens with what is out of line, judged only against this clinic's own average for the period. */
+function Attention({ data }: { data: Analytics }) {
+  const list = concerns(data);
+  return (
+    <Panel title="Needs attention">
+      {list.length === 0 ? (
+        <Empty title="Nothing stands out">No doctor is far above the clinic’s average wait or no-show rate.</Empty>
+      ) : (
+        <ul className="divide-y divide-line">
+          {list.map((c) => (
+            <li key={c.doctorId + c.kind} className="py-3 first:pt-0">
+              <p className="text-lg font-extrabold">
+                {c.kind === 'wait'
+                  ? `${c.doctorName}’s patients wait ${minutes(c.value)}`
+                  : `${percent(c.value)} of ${c.doctorName}’s bookings are missed`}
+              </p>
+              <p className="text-muted">
+                The clinic’s average is {c.kind === 'wait' ? minutes(c.clinic) : percent(c.clinic)}.{' '}
+                {c.kind === 'wait' && (
+                  <Link to={`/admin/doctors/${c.doctorId}`} className="font-bold text-ink underline underline-offset-4">
+                    Review their hours
+                  </Link>
+                )}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 
@@ -71,15 +115,61 @@ function Figures({ data }: { data: Analytics }) {
     ['Average consultation', minutes(data.averageConsultMinutes), 'From start to finish'],
   ];
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line xl:grid-cols-4">
-      {figures.map(([label, value, note]) => (
-        <div key={label} className="bg-surface p-4 sm:p-5">
-          <dt className="text-sm text-muted">{label}</dt>
-          <dd className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{value}</dd>
-          <dd className="mt-1 text-sm text-muted">{note}</dd>
-        </div>
-      ))}
-    </dl>
+    <Panel title="Whole clinic">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
+        {figures.map(([label, value, note]) => (
+          <div key={label}>
+            <dt className="text-sm text-muted">{label}</dt>
+            <dd className="figure text-3xl">{value}</dd>
+            <dd className="text-sm text-muted">{note}</dd>
+          </div>
+        ))}
+      </dl>
+    </Panel>
+  );
+}
+
+/** One bar per doctor in their own colour, with the clinic's average marked across all of them. */
+function DoctorBars({ data, kind }: { data: Analytics; kind: 'wait' | 'no-show' }) {
+  const cards = useDoctors().data;
+  const show = kind === 'wait' ? minutes : percent;
+  const clinic = kind === 'wait' ? data.averageWaitMinutes : data.noShowRate;
+  const rows = data.doctors
+    .map((d) => ({ ...d, value: kind === 'wait' ? d.averageWaitMinutes : d.noShowRate }))
+    .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+  const top = Math.max(...rows.map((r) => r.value ?? 0), clinic ?? 0) || 1;
+  return (
+    <>
+      <p className="mb-3 text-sm text-muted">The dark mark is the clinic’s average, {show(clinic)}.</p>
+      <ul className="flex flex-col gap-3.5">
+        {rows.map((r) => {
+          const prefix = cards?.find((c) => c.id === r.doctorId)?.tokenPrefix;
+          return (
+            <li key={r.doctorId} data-route={routeOf(prefix ?? 'A')} className="grid grid-cols-[1.75rem_1fr] gap-x-3">
+              <RouteBadge prefix={prefix ?? ''} className="size-7 text-sm" />
+              <div>
+                <p className="flex justify-between gap-3 leading-7">
+                  <span className="truncate">{r.doctorName}</span>
+                  <span className="figure">{show(r.value)}</span>
+                </p>
+                <div aria-hidden className="relative h-3 bg-sunken">
+                  <div
+                    className="h-full origin-left animate-draw rounded-r-sm bg-route"
+                    style={{ width: `${((r.value ?? 0) / top) * 100}%` }}
+                  />
+                  {clinic !== null && (
+                    <div
+                      className="absolute -inset-y-1 w-1 border-x border-surface bg-ink"
+                      style={{ left: `min(${(clinic / top) * 100}%, calc(100% - 4px))` }}
+                    />
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -98,7 +188,7 @@ function useWidth(): [number, (el: HTMLElement | null) => void] {
   return [width, ref];
 }
 
-function DailyWaits({ daily }: { daily: Analytics['daily'] }) {
+function DailyWaits({ daily, average }: { daily: Analytics['daily']; average: number | null }) {
   const [active, setActive] = useState<number | null>(null);
   const [W, frame] = useWidth();
   const points = daily.filter((d) => d.averageWaitMinutes !== null);
@@ -114,6 +204,7 @@ function DailyWaits({ daily }: { daily: Analytics['daily'] }) {
   const ticks = [0, top / 2, top];
   const labels = points.filter((_, i) => i % Math.max(1, Math.ceil(points.length / (W < 500 ? 3 : 5))) === 0);
   const chosen = active === null ? null : points[active]!;
+  const longest = points.reduce((a, b) => (b.averageWaitMinutes! > a.averageWaitMinutes! ? b : a));
   const describe = (p: (typeof points)[number]) =>
     `${dateLabel(p.date, { weekday: 'short', day: 'numeric', month: 'short' })}: ${minutes(p.averageWaitMinutes)}, ${p.seen} seen`;
   const move = (by: number) => setActive((a) => Math.min(points.length - 1, Math.max(0, (a ?? points.length) + by)));
@@ -121,7 +212,11 @@ function DailyWaits({ daily }: { daily: Analytics['daily'] }) {
   return (
     <div ref={frame}>
       <p aria-live="polite" className="mb-2 min-h-6 text-sm text-muted">
-        {chosen ? describe(chosen) : 'Minutes from check-in to being called. Point at a day or use the arrow keys.'}
+        {chosen ? (
+          <span className="font-bold text-ink">{describe(chosen)}</span>
+        ) : (
+          `The longest was ${minutes(longest.averageWaitMinutes)} on ${dateLabel(longest.date, { weekday: 'long', day: 'numeric', month: 'long' })}. Minutes from check-in to being called, dashed line for the average.`
+        )}
       </p>
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -165,13 +260,23 @@ function DailyWaits({ daily }: { daily: Analytics['daily'] }) {
             {dateLabel(p.date, { day: 'numeric', month: 'short' })}
           </text>
         ))}
+        {average !== null && (
+          <line
+            x1={PAD.left}
+            x2={W - PAD.right}
+            y1={y(average)}
+            y2={y(average)}
+            strokeDasharray="5 5"
+            className="stroke-muted"
+          />
+        )}
         <path
           d={path}
           fill="none"
           strokeWidth={2}
           strokeLinejoin="round"
           strokeLinecap="round"
-          className="stroke-brand-600"
+          className="stroke-ink"
         />
         {chosen && (
           <>
@@ -187,13 +292,13 @@ function DailyWaits({ daily }: { daily: Analytics['daily'] }) {
               cy={y(chosen.averageWaitMinutes!)}
               r={5}
               strokeWidth={2}
-              className="fill-brand-600 stroke-surface"
+              className="fill-ink stroke-surface"
             />
           </>
         )}
       </svg>
       <details className="mt-3">
-        <summary className="text-sm font-medium text-brand-700">Show as a table</summary>
+        <summary className="min-h-11 py-2.5 text-sm font-bold">Show as a table</summary>
         <div
           className="relative mt-2 max-h-72 overflow-auto"
           tabIndex={0}
@@ -228,11 +333,11 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** One hue, light to dark. Text switches to white where the fill is dark enough. */
 const SHADES = [
   'bg-sunken text-muted',
-  'bg-brand-50',
-  'bg-brand-100',
-  'bg-brand-300',
-  'bg-brand-600 text-white',
-  'bg-brand-900 text-white',
+  'bg-[#dfe5ea]',
+  'bg-[#bfcad3]',
+  'bg-[#94a4b1]',
+  'bg-[#475866] text-white',
+  'bg-ink text-white',
 ];
 const hourLabel = (hour: number) => `${hour % 12 || 12} ${hour < 12 ? 'am' : 'pm'}`;
 
@@ -248,19 +353,22 @@ function PeakHours({ peak }: { peak: Analytics['peak'] }) {
   return (
     <>
       <p className="mb-3 text-sm text-muted">
-        Average arrivals per hour. Busiest: {WEEKDAYS[busiest.weekday - 1]} at {hourLabel(busiest.hour)},{' '}
-        {busiest.arrivals.toFixed(1)} patients.
+        Busiest on {WEEKDAYS[busiest.weekday - 1]} at {hourLabel(busiest.hour)}, with {busiest.arrivals.toFixed(1)}{' '}
+        arrivals an hour on average. Darker means busier.
       </p>
-      <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="Peak hours">
-        <table className="w-full min-w-160 table-fixed border-separate border-spacing-0.5 text-center text-sm tabular-nums">
+      <div className="relative">
+        <table className="w-full table-fixed border-separate border-spacing-0.5 text-center text-sm tabular-nums">
           <thead className="text-muted">
             <tr>
-              <th className="w-12 font-medium">
+              <th className="w-10 font-medium">
                 <span className="sr-only">Day</span>
               </th>
               {columns.map((hour) => (
                 <th key={hour} className="pb-1 font-medium whitespace-nowrap">
-                  {hourLabel(hour)}
+                  <span className="max-sm:sr-only">{hourLabel(hour)}</span>
+                  <span aria-hidden className="sm:hidden">
+                    {hour % 12 || 12}
+                  </span>
                 </th>
               ))}
             </tr>
@@ -277,7 +385,7 @@ function PeakHours({ peak }: { peak: Analytics['peak'] }) {
                       title={`${label} ${hourLabel(hour)}: ${n.toFixed(1)} arrivals`}
                       className={`h-9 rounded-sm ${shade(n)}`}
                     >
-                      {n === 0 ? <span className="sr-only">0</span> : n.toFixed(1)}
+                      <span className={n === 0 ? 'sr-only' : 'max-sm:sr-only'}>{n.toFixed(1)}</span>
                     </td>
                   );
                 })}

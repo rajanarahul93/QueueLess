@@ -5,9 +5,10 @@ import { api } from '../lib/api.ts';
 import { time } from '../lib/format.ts';
 import { useNow } from '../lib/hooks.ts';
 import { useLiveInterval } from '../lib/live.ts';
+import { routeOf } from '../lib/route.ts';
 import { useTimezone } from '../lib/session.ts';
 import { useSubmit } from '../lib/submit.ts';
-import { Badge, Button, Empty, ErrorState, FormError, Loading, PageTitle, Panel } from '../ui/kit.tsx';
+import { Button, Empty, ErrorState, FormError, Loading, PageTitle, Panel } from '../ui/kit.tsx';
 import { EntryBadges, placeReason, QueueList } from '../ui/queue-list.tsx';
 
 const elapsed = (from: string, now: number) => {
@@ -19,7 +20,7 @@ function Timer({ from, label }: { from: string; label: string }) {
   const now = useNow(1000);
   return (
     <div className="text-right">
-      <p className="text-sm text-muted">{label}</p>
+      <p className="font-medium">{label}</p>
       <p className="token text-3xl">{elapsed(from, now)}</p>
     </div>
   );
@@ -46,27 +47,27 @@ export function Consulting() {
   const next = waiting[0];
   const run = (...steps: string[]) => act.mutate(steps);
 
+  const primary = 'mt-6 min-h-16 w-full text-xl';
+
   return (
-    <>
+    <div data-route={routeOf(queue.data.doctor.tokenPrefix)}>
       <PageTitle
         title="Consulting"
-        intro={`${waiting.length} waiting · ${expected.length} still to arrive · ${seen} seen today`}
+        intro={`${waiting.length} waiting, ${expected.length} still to arrive, ${seen} seen today`}
       />
-      <div className="grid items-start gap-6 xl:grid-cols-[1fr_1fr]">
-        <div className="flex flex-col gap-4 xl:sticky xl:top-8">
+      <div className="grid items-start gap-x-14 gap-y-8 lg:grid-cols-[1.1fr_1fr]">
+        <div className="lg:sticky lg:top-6">
           <section
             aria-live="polite"
             aria-label="Current patient"
-            className="rounded-panel border border-line bg-surface p-6"
+            className={`rounded-panel p-5 sm:p-7 ${current ? 'on-colour bg-route text-white' : 'ring-3 ring-route ring-inset'}`}
           >
             {current ? (
-              <div key={current.id + current.status} className="animate-rise">
+              <div key={current.id} className="animate-rise">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <Badge tone={current.status === 'called' ? 'neutral' : 'brand'}>
-                      {current.status === 'called' ? 'Called' : 'In consultation'}
-                    </Badge>
-                    <p className="token mt-3 text-6xl text-brand-700">{current.token}</p>
+                    <p className="font-medium">{current.status === 'called' ? 'Called' : 'In consultation'}</p>
+                    <p className="token text-6xl/none sm:text-7xl/none">{current.token}</p>
                   </div>
                   <Timer
                     key={current.status}
@@ -74,54 +75,66 @@ export function Consulting() {
                     label={current.startedAt ? 'Consultation' : 'Since called'}
                   />
                 </div>
-                <p className="mt-4 flex flex-wrap items-center gap-2 text-2xl font-semibold">
+                <p className="mt-5 flex flex-wrap items-center gap-2 text-2xl font-extrabold">
                   {current.patientName} <EntryBadges entry={current} />
                 </p>
-                <p className="text-muted">{placeReason(current, tz)}</p>
+                <p>{placeReason(current, tz)}</p>
                 {(current.emergencyReason ?? current.reason) && (
-                  <p className="mt-3 rounded-control bg-canvas px-3 py-2">
-                    {current.emergencyReason ?? current.reason}
-                  </p>
+                  <p className="mt-3 text-lg font-bold">{current.emergencyReason ?? current.reason}</p>
                 )}
               </div>
             ) : (
-              <div className="py-6 text-center">
-                <p className="text-xl font-semibold">{next ? 'Ready for the next patient' : 'Nobody is waiting'}</p>
-                <p className="mt-1 text-muted">
+              <div className="min-h-28">
+                <p className="text-3xl font-extrabold tracking-tight">
+                  {next ? 'Ready for the next patient' : 'Nobody is waiting'}
+                </p>
+                <p className="mt-2 text-lg">
                   {next
-                    ? `${next.token} is first in the queue.`
+                    ? `${next.token}, ${next.patientName}, is first in line.`
                     : expected[0]
                       ? `Next booking is at ${time(expected[0].startAt, tz)}. Patients appear here when they check in.`
                       : 'Patients appear here when they check in.'}
                 </p>
               </div>
             )}
-          </section>
-          <FormError error={act.error} />
-          <div className="grid grid-cols-2 gap-3">
-            {!current && (
+            {/* One main button, always in the same place. What it does follows the patient's state. */}
+            {!current ? (
               <Button
                 icon={BellRing}
-                className="col-span-2 min-h-14 text-lg"
+                className={primary}
                 busy={act.isPending}
                 disabled={!next}
                 onClick={() => run('call-next')}
               >
                 Call next patient
               </Button>
+            ) : current.status === 'called' ? (
+              <Button
+                variant="inverse"
+                icon={Play}
+                className={primary}
+                busy={act.isPending}
+                onClick={() => run(`${current.id}/start`)}
+              >
+                Start consultation
+              </Button>
+            ) : (
+              <Button
+                variant="inverse"
+                icon={Check}
+                className={primary}
+                busy={act.isPending}
+                onClick={() => run(`${current.id}/finish`, ...(next ? ['call-next'] : []))}
+              >
+                {next ? 'Finish and call next' : 'Finish consultation'}
+              </Button>
             )}
+          </section>
+          <div className="mt-3 flex min-h-12 flex-wrap gap-1">
             {current?.status === 'called' && (
               <>
                 <Button
-                  icon={Play}
-                  className="col-span-2 min-h-14 text-lg"
-                  busy={act.isPending}
-                  onClick={() => run(`${current.id}/start`)}
-                >
-                  Start consultation
-                </Button>
-                <Button
-                  variant="secondary"
+                  variant="quiet"
                   icon={Undo2}
                   disabled={act.isPending}
                   onClick={() => run(`${current.id}/return`)}
@@ -129,7 +142,7 @@ export function Consulting() {
                   Not here yet
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant="quiet"
                   icon={UserX}
                   disabled={act.isPending}
                   onClick={() => run(`${current.id}/no-show`)}
@@ -138,29 +151,13 @@ export function Consulting() {
                 </Button>
               </>
             )}
-            {current?.status === 'in_consultation' && (
-              <>
-                <Button
-                  icon={Check}
-                  className="col-span-2 min-h-14 text-lg"
-                  busy={act.isPending}
-                  onClick={() => run(`${current.id}/finish`, ...(next ? ['call-next'] : []))}
-                >
-                  {next ? 'Finish and call next' : 'Finish consultation'}
-                </Button>
-                {next && (
-                  <Button
-                    variant="secondary"
-                    className="col-span-2"
-                    disabled={act.isPending}
-                    onClick={() => run(`${current.id}/finish`)}
-                  >
-                    Finish without calling
-                  </Button>
-                )}
-              </>
+            {current?.status === 'in_consultation' && next && (
+              <Button variant="quiet" disabled={act.isPending} onClick={() => run(`${current.id}/finish`)}>
+                Finish without calling
+              </Button>
             )}
           </div>
+          <FormError error={act.error} />
         </div>
         <Panel title="Waiting">
           {waiting.length === 0 ? (
@@ -170,6 +167,6 @@ export function Consulting() {
           )}
         </Panel>
       </div>
-    </>
+    </div>
   );
 }

@@ -75,10 +75,15 @@ function WeeklyEditor({
         {DAYS.map((name, i) => {
           const mine = rules.filter((r) => r.weekday === i + 1);
           return (
-            <li key={name} className="grid items-start gap-2 py-3 sm:grid-cols-[8rem_1fr_auto]">
-              <span className="font-medium sm:pt-2.5">{name}</span>
-              <div className="flex flex-col gap-2">
-                {mine.length === 0 && <span className="text-muted sm:pt-2.5">Not working</span>}
+            <li
+              key={name}
+              className="grid grid-cols-[1fr_auto] items-start gap-x-2 py-1.5 sm:grid-cols-[8rem_1fr_auto]"
+            >
+              <span className="py-2.5 font-bold">{name}</span>
+              <div className="flex flex-col gap-2 max-sm:order-last max-sm:col-span-2">
+                {mine.length === 0 && (
+                  <span className="text-muted max-sm:-mt-3 max-sm:pb-2 sm:pt-2.5">Not working</span>
+                )}
                 {mine.map((r) => (
                   <div key={r.key} className="flex items-center gap-2 [&_input]:w-33 max-sm:gap-1.5">
                     <input
@@ -154,7 +159,7 @@ export function ScheduleEditor({ doctorId }: { doctorId: string }) {
   if (schedule.isPending) return <Loading rows={4} />;
   if (schedule.isError) return <ErrorState error={schedule.error} retry={() => void schedule.refetch()} />;
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[3fr_2fr]">
+    <div className="grid items-start gap-x-14 gap-y-8 lg:grid-cols-[3fr_2fr]">
       <Panel title="Weekly hours">
         <WeeklyEditor
           key={JSON.stringify(schedule.data.rules)}
@@ -163,7 +168,7 @@ export function ScheduleEditor({ doctorId }: { doctorId: string }) {
           onSave={(rules) => save.mutate({ change: { kind: 'weekly', rules }, confirm: false })}
         />
       </Panel>
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-8">
         <Panel title="Add a break, leave or extra hours">
           <form
             key={formKey}

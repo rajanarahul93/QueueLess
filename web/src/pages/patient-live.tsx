@@ -32,18 +32,20 @@ export function Track() {
   if (query.isPending) return <Loading rows={2} />;
   if (query.isError && !query.data) {
     return query.error instanceof ApiError && query.error.status === 404 ? (
-      <Empty title="This tracking link has ended">
-        Links work on the day of your visit. Please ask reception if you need help.
-      </Empty>
+      <PageTitle
+        title="This tracking link has ended"
+        intro="Links work on the day of your visit. Please ask reception if you need help."
+      />
     ) : (
       <ErrorState error={query.error} retry={() => void query.refetch()} />
     );
   }
   return (
-    <>
-      <PageTitle title="Your place in the queue" intro="This page updates by itself. Keep it open." />
+    <div className="-mt-6 sm:-mt-10">
+      <h1 className="sr-only">Your place in the queue</h1>
       <TicketCard tracking={query.data} />
-    </>
+      <p className="mt-6 text-muted">This page updates by itself. Keep it open.</p>
+    </div>
   );
 }
 
@@ -68,9 +70,13 @@ export function CheckIn() {
   });
   if (!code) {
     return (
-      <Empty title="Scan the code in the waiting room" action={<LinkButton to="/visits">My visits</LinkButton>}>
-        Point your phone’s camera at the code on the waiting-room screen to check in.
-      </Empty>
+      <>
+        <PageTitle
+          title="Scan the code in the waiting room"
+          intro="Point your phone’s camera at the code on the waiting-room screen to check in."
+        />
+        <LinkButton to="/visits">My visits</LinkButton>
+      </>
     );
   }
   if (visits.isPending) return <Loading rows={2} />;
@@ -91,11 +97,11 @@ export function CheckIn() {
           {due.map((v) => {
             const early = Date.parse(v.startAt) - now > opens * 60_000;
             return (
-              <li key={v.id} className="rounded-panel border border-line bg-surface p-5">
+              <li key={v.id} className="border-t-3 border-ink pt-4">
                 <p className="token text-4xl">{time(v.startAt, tz)}</p>
-                <p className="mt-1 font-semibold">{v.doctorName}</p>
+                <p className="mt-1 text-lg font-bold">{v.doctorName}</p>
                 <p className="text-muted">
-                  {v.specialty} · {v.room}
+                  {v.specialty}, {v.room}
                 </p>
                 <Button
                   icon={QrCode}
