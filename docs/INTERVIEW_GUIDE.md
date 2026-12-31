@@ -36,7 +36,7 @@ The browser retries with the same idempotency key. The key, the booking and the 
 There is no slot row. Slots are calculated from working hours, so changing hours needs no regeneration. The constraint protects time ranges, which also covers doctors whose slot length changes.
 
 **Could it deadlock?**
-Locks are always taken in the same order: patient, then doctor for bookings; queue day, then entry for queue changes.
+It could once. Two admin screens locked the same doctor's two rows in opposite order, and sending both at once gave an error on the first try. Each kind of change now takes its locks in one fixed order, and a test repeats that case.
 
 **How do you know the estimates are any good?**
 `npm run eval:waits` replays simulated clinic days, showing the engine only what the clinic would know at check-in. It beats "people ahead times slot length" in all six scenarios. These are simulated days, and I wrote the simulator, so real clinics could differ.
@@ -55,6 +55,15 @@ Switching off an account or resetting a password must take effect at once. That 
 
 **How is patient privacy handled?**
 The public display endpoint never returns names. Another patient's visit looks the same as one that does not exist. Chat messages are neither stored nor logged, and tracking links are removed from logs.
+
+**How did you find the slow parts?**
+I filled a test database with 124,000 appointments and 1 million audit rows and measured 20 endpoints. The reception screen took about 400 ms. `EXPLAIN` showed one query sorting the clinic's whole history to average the latest 200 visits. A partial index took that query from 34 ms to under 3 ms. A profile then showed JavaScript comparing every slot with a month of bookings. Together the changes brought the screen to 51-97 ms. I did not add a cache.
+
+**What happens when a server or the database restarts?**
+I test it. While people book, a script kills one server, restarts PostgreSQL, drops every live connection and replaces both servers. In the published run, 631 bookings were confirmed, none were lost or doubled, and no user saw an error. The app retries with the same idempotency key.
+
+**What did reviewing your own code find?**
+A schedule change affecting about 200 patients could never be saved, because PostgreSQL limits one NOTIFY message to 8,000 bytes. My tests used a few patients, so they missed it. The review also found patients hidden after the first 200 of a day. The full list is in [BACKEND_REVIEW.md](BACKEND_REVIEW.md).
 
 **What was the hardest bug?**
 Graceful shutdown hung because a refused WebSocket left its socket open. Node hands the socket over on an upgrade request, so nothing closed it. I closed it in the error handler and added a test.

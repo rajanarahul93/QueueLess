@@ -68,11 +68,23 @@ export async function login(ctx: AppContext, ip: string, email: string, password
   for (const limit of limits) await consume(ctx, limit);
   const row = await repo.findByEmail(ctx.db, email);
   const matches = await verifyPassword(password, row?.password_hash ?? (await dummyHash));
-  if (!row?.password_hash || !matches || !row.is_active) {
-    throw new AppError(401, 'bad_credentials', 'Email or password is incorrect.');
-  }
+  const refused = new AppError(401, 'bad_credentials', 'Email or password is incorrect.');
+  if (!row?.password_hash || !matches || !row.is_active) throw refused;
+  const { id, password_hash } = row;
+  const session = await ctx.db.transaction().execute(async (trx) => {
+    // Checking takes a moment. If the password changed meanwhile, the old one must not open a session.
+    const unchanged = await trx
+      .selectFrom('users')
+      .select('id')
+      .where('id', '=', id)
+      .where('password_hash', '=', password_hash)
+      .forShare()
+      .executeTakeFirst();
+    if (!unchanged) throw refused;
+    return startSession(trx, repo.toUser(row), ctx.clock());
+  });
   for (const limit of limits) await refund(ctx, limit);
-  return startSession(ctx.db, repo.toUser(row), ctx.clock());
+  return session;
 }
 
 export const logout = (db: Db, token: string) =>

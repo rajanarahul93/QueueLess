@@ -28,8 +28,24 @@ const CONSTRAINT_ERRORS: Record<string, () => AppError> = {
   queue_one_active: () => conflict('doctor_busy', 'This doctor already has a patient called or in consultation.'),
 };
 
-/** Turns a violated database constraint into the message the user should see. */
+/** Values that pass our checks but PostgreSQL cannot store, such as a NUL character or a date in the year 0. */
+const UNSTORABLE = new Set(['22007', '22008', '22009', '22021', '22P02', '22P05']);
+const CONNECTION_LOST = new Set(['ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN']);
+
+/** Turns a database error into the message the user should see, or null when it is a fault of ours. */
 export function fromDatabase(error: unknown): AppError | null {
-  if (typeof error !== 'object' || error === null || !('constraint' in error)) return null;
-  return CONSTRAINT_ERRORS[String(error.constraint)]?.() ?? null;
+  if (!(error instanceof Error)) return null;
+  const { code = '', constraint = '' } = error as Error & { code?: string; constraint?: string };
+  if (UNSTORABLE.has(code)) {
+    return new AppError(400, 'invalid_input', 'Part of what you entered cannot be used. Check it and try again.');
+  }
+  // 08 and 57P0 are PostgreSQL's codes for a lost connection and a restart. The driver's own errors have no code.
+  if (
+    /^(08|57P0)/.test(code) ||
+    CONNECTION_LOST.has(code) ||
+    /^Connection terminated|^timeout exceeded when trying to connect/.test(error.message)
+  ) {
+    return new AppError(503, 'unavailable', 'The clinic’s system is briefly unavailable. Please try again.');
+  }
+  return CONSTRAINT_ERRORS[constraint]?.() ?? null;
 }

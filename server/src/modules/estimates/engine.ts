@@ -33,8 +33,8 @@ const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floo
  */
 export function modelDuration(input: { recent: number[]; clinic: number[]; slotMinutes: number }): DurationModel {
   const { recent, clinic, slotMinutes } = input;
-  const prior =
-    clinic.length >= MIN_CLINIC_SAMPLES ? average(clinic.map((d) => Math.min(d, 3 * median(clinic)))) : slotMinutes;
+  const clinicCap = clinic.length >= MIN_CLINIC_SAMPLES ? 3 * median(clinic) : null;
+  const prior = clinicCap === null ? slotMinutes : average(clinic.map((d) => Math.min(d, clinicCap)));
   if (recent.length === 0) return { mean: prior, sd: prior * 0.5, samples: [] };
 
   const cap = 3 * median(recent);

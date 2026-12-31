@@ -219,3 +219,33 @@ Caddy handles certificates. nginx accepts the visitor's address from the proxy o
 `scripts/test-stack.ts` starts a separate Compose project with its own ports, volume and a database named `queueless_test`. The app reports that mark on `/health/ready`, and the tests stop if it is missing.
 - **Why:** they once shared the demo database, so a test run ended demo sessions and left test records on the waiting-room screen.
 - **Rejected:** cleaning up after each test, which still disturbs the demo while tests run and fails if a run is interrupted.
+
+## Backend review
+
+The findings and evidence are in [BACKEND_REVIEW.md](BACKEND_REVIEW.md). These are the choices that had a real alternative.
+
+### A form sends once per attempt
+The shared form hook refuses a repeat before React redraws, and keeps one Idempotency-Key until the form succeeds or its contents change.
+- **Why:** a disabled button arrives too late for clicks in the same instant, and a retry after a lost answer must not add a second patient.
+- **Rejected:** a guard on each button, which is easy to forget on the next form.
+
+### A doctor with waiting patients cannot be switched off
+- **Rejected:** moving the patients to another doctor automatically. Reception should decide that with the patient.
+
+### The timezone cannot change while visits are open
+- **Why:** each visit is stored under its clinic date, and the working hours it was booked in would move too.
+- **Rejected:** recalculating the dates. Two visits could land on the same day and break the one-visit rule.
+
+### Database outages answer 503, not 500
+- **Why:** the web app retries 503 with the same Idempotency-Key, so a short restart is usually invisible. If the answer to a saved change was lost, the retry returns the saved result.
+
+### The listener asks for an answer every 15 seconds
+It repeats `LISTEN`, which changes nothing if all is well.
+- **Rejected:** TCP keepalive alone. Its default first check is after two hours, and shorter values depend on the operating system.
+
+### Notifications are kept for 90 days, the audit log for ever
+- **Why:** notifications describe visits and the app shows only the latest 30. The audit log is the clinic's record of who did what.
+- **Rejected:** partitioning the audit log by month. At 1 million rows its page still loads through the primary key in under 1 ms. Consider it at tens of millions of rows, or when a retention rule requires deleting old months.
+
+### PostgreSQL's trigram index for patient search
+- **Rejected:** a search engine, which would be another service holding patient names.

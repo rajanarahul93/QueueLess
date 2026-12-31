@@ -158,6 +158,16 @@ async function addEntry(
   return id;
 }
 
+/**
+ * Nobody may join the queue of a doctor who is being switched off, because that queue is no longer shown.
+ * Taken before the queue lock and any visit, the same order as a schedule change, so the two cannot deadlock.
+ */
+async function requireActiveDoctor(op: Op, doctorId: string): Promise<void> {
+  await op.db.selectFrom('doctors').select('id').where('id', '=', doctorId).forShare().execute();
+  const [doctor] = await listDoctors(op.db, { id: doctorId, activeOnly: true });
+  if (!doctor) throw notFound('That doctor');
+}
+
 /** Turns a booking into a place in the queue. The caller has already checked who is allowed to do this. */
 export async function checkIn(op: Op, appointmentId: string): Promise<QueueEntry> {
   const found = await op.db
@@ -166,6 +176,7 @@ export async function checkIn(op: Op, appointmentId: string): Promise<QueueEntry
     .where('id', '=', appointmentId)
     .executeTakeFirst();
   if (!found) throw notFound('That visit');
+  await requireActiveDoctor(op, found.doctor_id);
   return changeQueue(op, found.doctor_id, async (day) => {
     const settings = await getSettings(op.db);
     const appointment = (await lockAppointment(op.db, appointmentId))!;
@@ -218,8 +229,7 @@ export async function addWalkIn(
   op: Op,
   input: { doctorId: string; patientName: string; patientPhone: string; reason: string; emergencyReason: string },
 ): Promise<WalkInResult> {
-  const [doctor] = await listDoctors(op.db, { id: input.doctorId, activeOnly: true });
-  if (!doctor) throw notFound('That doctor');
+  await requireActiveDoctor(op, input.doctorId);
   const entry = await changeQueue(op, input.doctorId, async (day) => {
     const id = await addEntry(op, day, {
       doctor_id: input.doctorId,
@@ -364,9 +374,12 @@ export async function markAppointmentNoShow(op: Op, appointmentId: string): Prom
 
 /** Closes an entry left open on an earlier day. Its length is unknown, so it is kept out of the statistics. */
 export async function closeStaleEntry(op: Op, id: string): Promise<void> {
-  const entry = await repo.findEntry(op.db, id);
-  if (!entry) return;
-  await repo.lockDay(op.db, entry.doctor_id, entry.service_date);
+  const found = await repo.findEntry(op.db, id);
+  if (!found) return;
+  await repo.lockDay(op.db, found.doctor_id, found.service_date);
+  // Read again now that the queue is locked. Someone may have just finished it.
+  const entry = (await repo.findEntry(op.db, id))!;
+  if (!['waiting', 'called', 'in_consultation'].includes(entry.status)) return;
   const seen = entry.status === 'in_consultation';
   await transition(op, entry, seen ? 'completed' : 'left', {
     auto_closed: true,
@@ -387,7 +400,7 @@ export async function getQueues(op: Op, doctorId?: string): Promise<DoctorQueue[
     date,
     doctors.map((d) => d.id),
   );
-  const booked = await listAppointments(op.db, { date, bookedOnly: true });
+  const booked = await listAppointments(op.db, { date, bookedOnly: true, ...(doctorId ? { doctorId } : {}) });
   const queues = doctors.map((doctor): DoctorQueue => {
     const mine = rows.filter((e) => e.doctor_id === doctor.id);
     const current = mine.find((e) => e.status === 'called' || e.status === 'in_consultation');
@@ -443,6 +456,7 @@ export async function trackMine(op: Op): Promise<Tracking[]> {
 
 /** A walk-in has no account, so their private link carries a signature that cannot be guessed. */
 export async function trackingLink(op: Op, entryId: string): Promise<TrackingLink> {
+  if (!(await repo.findEntry(op.db, entryId))) throw notFound('That queue entry');
   const url = `${op.config.PUBLIC_URL}/track/${entryId}.${sign(op.config.APP_SECRET, 'track', entryId)}`;
   return { url, qr: await qrDataUrl(url) };
 }

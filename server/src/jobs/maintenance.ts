@@ -7,6 +7,8 @@ import { getSettings } from '../modules/settings/service.ts';
 
 const LOCK_ID = 7_201_003;
 const EVERY_MS = 60_000;
+/** Notifications describe visits, so they are not kept longer than they are useful. */
+const NOTIFICATION_DAYS = 90;
 
 /** Runs one task in its own transaction. If another instance is already doing it, skips this round. */
 async function exclusive(ctx: AppContext, key: number, run: (op: Op) => Promise<void>): Promise<void> {
@@ -61,11 +63,13 @@ export const closePastDays = (ctx: AppContext) =>
 export const deleteExpired = (ctx: AppContext) =>
   exclusive(ctx, 2, async (op) => {
     const dayAgo = new Date(op.now.getTime() - 86_400_000);
+    const longAgo = new Date(op.now.getTime() - NOTIFICATION_DAYS * 86_400_000);
     await op.db.deleteFrom('sessions').where('expires_at', '<', op.now).execute();
     await op.db.deleteFrom('chat_sessions').where('expires_at', '<', op.now).execute();
     await op.db.deleteFrom('password_resets').where('expires_at', '<', op.now).execute();
     await op.db.deleteFrom('rate_limits').where('window_start', '<', dayAgo).execute();
     await op.db.deleteFrom('idempotency_keys').where('created_at', '<', dayAgo).execute();
+    await op.db.deleteFrom('notifications').where('created_at', '<', longAgo).execute();
   });
 
 export function startMaintenance(ctx: AppContext): () => Promise<void> {
