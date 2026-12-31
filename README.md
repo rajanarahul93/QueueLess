@@ -159,7 +159,7 @@ npm ci
 npm run check
 ```
 
-That runs lint, type checks, the build, and 370 unit and integration tests. The browser tests cover every role, live updates across separate sessions, and accessibility on every page:
+That runs lint, type checks, the build, and 376 unit and integration tests. The browser tests cover every role, live updates across separate sessions, and accessibility on every page:
 
 ```bash
 npm run test:e2e:install
@@ -169,7 +169,7 @@ npm run test:e2e:install
 npm run test:e2e
 ```
 
-The browser and load tests start their own copy of the app, with its own database, on ports 8089 and 5435. They never touch the demo data, and refuse to run against a database that is not marked for testing. Browser tests need at least an hour left in the clinic's day (India time), because they book visits for today.
+The browser and load tests start their own copy of the app, with its own database, on ports 8089 and 5435. They never touch the demo data, and refuse to run against a database that is not marked for testing.
 
 ```bash
 npm run test:load
@@ -195,6 +195,7 @@ docker compose stop web api1 api2 && npm run dev
 
 - [Decisions](docs/DECISIONS.md)
 - [Deployment](docs/DEPLOYMENT.md)
+- [Public demo on Railway](docs/DEPLOY_RAILWAY.md)
 - [Progress and known issues](docs/PROGRESS.md)
 
 [MIT licence](LICENSE)

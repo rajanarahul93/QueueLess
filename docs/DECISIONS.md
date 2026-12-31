@@ -307,3 +307,24 @@ Accessibility and best practices stayed at 100, and SEO at 92, on all five.
 | Overview page | 3.11 KB | 4.06 KB |
 
 The growth is the typeface, reception's search and shortcuts, and the overview's comparison of doctors.
+
+### The public demo runs on Railway as four small services
+nginx is the only public one, in front of two API copies, a private database and a scheduled reset. Everything is in one setup file.
+- **Why:** one address keeps the same-origin check and cookies unchanged, and the Compose images are reused as they are. Three nginx settings became variables whose defaults are the Compose values.
+- **Rejected:** a public API service, which would need cross-site cookies and CORS. `railway.json`, because Railway stops reading it on 1 January 2027. Dashboard steps only, because they are easy to get wrong and leave no record.
+
+### Demo data on an https address means a public demo
+There is no separate switch. In that case the server refuses password changes, reset links and switching off accounts, for every account, and counts failed logins per visitor.
+- **Why:** nobody can forget to turn it on, and the local demo keeps every feature. Refusing for every account is simpler than keeping a list, and also protects visitors' own sign-ups from the shared admin.
+- **Rejected:** making the demo read-only, because trying the app is the point.
+- **Cost:** visitors can still change names and settings that others see, until the next reset.
+
+### Resets reuse the existing command on a schedule
+- **Why:** it needs no new code in the API and costs a few seconds of computing a day. In the rehearsal a reset took 1.3 seconds, and no request failed.
+- **Rejected:** a timer inside the API, which would need to remember the last reset across two copies and restarts.
+
+### Browser tests run in a clinic where it is midday
+A queue belongs to one calendar day. The tests book visits for today, so in a clinic fixed to India time three of them failed late in the evening. The test clinic now uses a timezone where it is between 12:00 and 13:00 when the run starts.
+- **Why:** it removes the cause without skipping tests or adding a fake clock to the app. CI also moves the whole machine's clock to three times of day to prove it.
+- **Rejected:** a fake clock, because the browser, two API copies and the database would all have to agree on it.
+- **Cost:** browser tests no longer use a half-hour timezone. The integration tests still do.
