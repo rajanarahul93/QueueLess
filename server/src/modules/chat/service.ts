@@ -377,6 +377,7 @@ async function askTime(t: Turn): Promise<Reply> {
     return askConfirm(t);
   }
   const label = dayLabel(t, day.slots[0]!);
+  const those = (many: string) => (day.slots.length === 1 ? 'There is one free time that day:' : many);
   const labels = (slots: string[]) => slots.map((s) => timeLabel(t, s));
   if (time && 'exact' in time) {
     const match = day.slots.find((s) => minuteOf(t, s) === time.exact);
@@ -391,18 +392,24 @@ async function askTime(t: Turn): Promise<Reply> {
     t.state = { ...t.state, time: null };
     return offer(
       t,
-      `${clockLabel(time.exact)} is not free with ${name} on ${label}. These are the closest times:`,
+      `${clockLabel(time.exact)} is not free with ${name} on ${label}. ${those('These are the closest times:')}`,
       labels(nearest),
     );
   }
   const inRange = time ? day.slots.filter((s) => minuteOf(t, s) >= time.from && minuteOf(t, s) < time.to) : day.slots;
   t.state = { ...t.state, time: null };
   if (inRange.length === 0) {
-    return offer(t, `${name} has nothing free then on ${label}. These times are free:`, labels(spread(day.slots, 5)));
+    return offer(
+      t,
+      `${name} has nothing free then on ${label}. ${those('These times are free:')}`,
+      labels(spread(day.slots, 5)),
+    );
   }
   return offer(
     t,
-    `What time on ${label}? Here are some free times with ${name}. You can also type another.`,
+    inRange.length === 1
+      ? `There is one free time with ${name}${day.slots.length > 1 ? ' then' : ''} on ${label}. Choose it, or type another day or time.`
+      : `What time on ${label}? Here are some free times with ${name}. You can also type another.`,
     labels(spread(inRange, 5)),
   );
 }

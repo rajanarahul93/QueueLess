@@ -33,6 +33,7 @@ import { toast } from '../ui/toast.tsx';
 type Open =
   | { kind: 'walk-in' }
   | { kind: 'book' }
+  | { kind: 'shortcuts' }
   | { kind: 'link'; token: string; link: TrackingLink }
   | { kind: 'move'; entry: QueueEntry }
   | { kind: 'emergency'; entry: QueueEntry }
@@ -805,6 +806,34 @@ export function Reception() {
   } else if (open?.kind === 'emergency') dialog = <EmergencyDialog entry={open.entry} onClose={close} />;
   else if (open?.kind === 'confirm') dialog = <ConfirmDialog entry={open.entry} action={open.action} onClose={close} />;
   else if (open?.kind === 'reschedule') dialog = <RescheduleDialog visit={open.visit} onClose={close} />;
+  else if (open?.kind === 'shortcuts')
+    dialog = (
+      <Dialog title="Keyboard shortcuts" onClose={close}>
+        <dl className="flex flex-wrap gap-x-5 gap-y-2 py-2">
+          {HELP.map(([key, what]) => (
+            <div key={key} className="flex items-center gap-1.5">
+              <dt>
+                <kbd className="rounded-md bg-sunken px-2 py-0.5 font-sans font-bold">{key}</kbd>
+              </dt>
+              <dd>{what}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-muted">M, E, N and L act on the waiting patient you have chosen with the arrows.</p>
+        <label className="flex min-h-11 items-center gap-2.5">
+          <input
+            type="checkbox"
+            className="size-5 accent-ink"
+            checked={keys}
+            onChange={(e) => {
+              setKeys(e.target.checked);
+              localStorage.setItem(KEYS, e.target.checked ? 'on' : 'off');
+            }}
+          />
+          Use single-letter shortcuts
+        </label>
+      </Dialog>
+    );
 
   const choose = (f: Found) => {
     goTo.current = f.id;
@@ -833,6 +862,14 @@ export function Reception() {
                 className="min-h-12 w-full rounded-full border border-line-strong pr-3 pl-11 placeholder:text-muted"
               />
             </label>
+            <Button
+              small
+              variant="quiet"
+              className="self-center max-lg:hidden"
+              onClick={() => setOpen({ kind: 'shortcuts' })}
+            >
+              Shortcuts
+            </Button>
             <Button variant="secondary" icon={CalendarPlus} onClick={() => setOpen({ kind: 'book' })}>
               Book ahead
             </Button>
@@ -900,32 +937,6 @@ export function Reception() {
               )}
             />
           )}
-          <details className="mt-5 text-sm max-lg:hidden">
-            <summary className="py-2 font-bold">Keyboard shortcuts</summary>
-            <dl className="flex flex-wrap gap-x-5 gap-y-2 py-2">
-              {HELP.map(([key, what]) => (
-                <div key={key} className="flex items-center gap-1.5">
-                  <dt>
-                    <kbd className="rounded-md bg-sunken px-2 py-0.5 font-sans font-bold">{key}</kbd>
-                  </dt>
-                  <dd>{what}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="text-muted">M, E, N and L act on the waiting patient you have chosen with the arrows.</p>
-            <label className="flex min-h-11 items-center gap-2.5">
-              <input
-                type="checkbox"
-                className="size-5 accent-ink"
-                checked={keys}
-                onChange={(e) => {
-                  setKeys(e.target.checked);
-                  localStorage.setItem(KEYS, e.target.checked ? 'on' : 'off');
-                }}
-              />
-              Use single-letter shortcuts
-            </label>
-          </details>
         </section>
         <div id="arrivals" className="flex min-w-0 scroll-mt-4 flex-col gap-8">
           <Panel title={`Still to arrive (${queue.expected.length})`}>

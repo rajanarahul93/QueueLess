@@ -61,13 +61,35 @@ test('reception works from the keyboard: find, choose, act, and switch the lette
   await expect(page.getByLabel('Patient name')).toHaveValue('');
   await page.keyboard.press('Escape');
 
-  await page.getByText('Keyboard shortcuts').click();
+  await page.getByRole('button', { name: 'Shortcuts' }).click();
   await page.getByLabel('Use single-letter shortcuts').uncheck();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.keyboard.press('w');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
-  await page.getByText('Keyboard shortcuts').click();
+  await page.getByRole('button', { name: 'Shortcuts' }).click();
   await expect(page.getByLabel('Use single-letter shortcuts')).not.toBeChecked();
+});
+
+test('the home page counts the people behind the last named token', async ({ browser }) => {
+  const page = await session(browser, null, { mobile: true });
+  let behind = 3;
+  await page.route('**/api/display', async (route) => {
+    const response = await route.fetch();
+    const board = (await response.json()) as { doctors: { next: string[]; waitingCount: number }[] };
+    board.doctors = board.doctors.slice(0, 1);
+    Object.assign(board.doctors[0]!, { next: ['A-901', 'A-902', 'A-903', 'A-904'], waitingCount: 4 + behind });
+    await route.fulfill({ response, json: board });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A-904')).toBeAttached();
+  await expect(page.getByText('+3 more')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('[data-key]')).toHaveCount(4);
+  behind = 0;
+  await page.reload();
+  await expect(page.getByText('A-904')).toBeAttached();
+  await expect(page.getByText(/\+\d+ more/)).toHaveCount(0);
 });
 
 test('switching off a busy doctor and changing the timezone are refused, with what to do next', async ({ browser }) => {
