@@ -124,6 +124,7 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
     const known = error instanceof AppError ? error : fromDatabase(error);
     if (known) {
       if (known.status === 429)
+      if (known.status === 503) req.log.error({ err: error }, 'database unavailable');
         reply.header('Retry-After', String((known.details as { retryAfter: number }).retryAfter));
       return reply
         .code(known.status)
