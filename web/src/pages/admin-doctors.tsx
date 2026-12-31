@@ -1,10 +1,11 @@
 import type { Doctor, ResetLink } from '@queueless/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../lib/api.ts';
 import { rupees } from '../lib/format.ts';
+import { useSubmit } from '../lib/submit.ts';
 import {
   Badge,
   Button,
@@ -37,14 +38,14 @@ function DoctorForm({
   onCreated: (name: string, link: ResetLink) => void;
 }) {
   const client = useQueryClient();
-  const save = useMutation({
-    mutationFn: async (v: Record<string, string>) => {
+  const save = useSubmit({
+    mutationFn: async (v: Record<string, string>, attempt) => {
       const body = { ...v, slotMinutes: Number(v.slotMinutes), feeInr: Number(v.feeInr) };
       if (doctor) {
-        await api.put(`/api/doctors/${doctor.id}`, { ...body, isActive: v.isActive === 'on' });
+        await api.put(`/api/doctors/${doctor.id}`, { ...body, isActive: v.isActive === 'on' }, attempt);
         return null;
       }
-      return api.post<{ doctor: Doctor; resetLink: ResetLink }>('/api/doctors', body);
+      return api.post<{ doctor: Doctor; resetLink: ResetLink }>('/api/doctors', body, attempt);
     },
     onSuccess: (created) => {
       void client.invalidateQueries({ queryKey: ['doctors'] });

@@ -1,11 +1,12 @@
 import type { DoctorQueue, QueueEntry } from '@queueless/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing, Check, Play, Undo2, UserX } from 'lucide-react';
 import { api } from '../lib/api.ts';
 import { time } from '../lib/format.ts';
 import { useNow } from '../lib/hooks.ts';
 import { useLiveInterval } from '../lib/live.ts';
 import { useTimezone } from '../lib/session.ts';
+import { useSubmit } from '../lib/submit.ts';
 import { Badge, Button, Empty, ErrorState, FormError, Loading, PageTitle, Panel } from '../ui/kit.tsx';
 import { EntryBadges, placeReason, QueueList } from '../ui/queue-list.tsx';
 
@@ -32,9 +33,9 @@ export function Consulting() {
     queryFn: () => api.get<DoctorQueue>('/api/queues/own'),
     refetchInterval: useLiveInterval(),
   });
-  const act = useMutation({
-    mutationFn: async (steps: string[]) => {
-      for (const step of steps) await api.post<QueueEntry>(`/api/queue/${step}`);
+  const act = useSubmit({
+    mutationFn: async (steps: string[], attempt) => {
+      for (const step of steps) await api.post<QueueEntry>(`/api/queue/${step}`, undefined, attempt);
     },
     onSettled: () => client.invalidateQueries({ queryKey: ['own-queue'] }),
   });

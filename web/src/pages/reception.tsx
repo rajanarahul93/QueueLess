@@ -7,6 +7,7 @@ import { dayTime, time } from '../lib/format.ts';
 import { useNow } from '../lib/hooks.ts';
 import { useLiveInterval } from '../lib/live.ts';
 import { useTimezone } from '../lib/session.ts';
+import { useSubmit } from '../lib/submit.ts';
 import {
   Badge,
   Button,
@@ -38,8 +39,9 @@ type Open =
 /** Runs a queue change, refreshes the screen and reports the result. */
 function useQueueAction(done?: () => void) {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ url, body }: { url: string; body?: unknown; message: string }) => api.post(url, body),
+  return useSubmit({
+    mutationFn: ({ url, body }: { url: string; body?: unknown; message: string }, attempt) =>
+      api.post(url, body, attempt),
     onSuccess: (_data, { message }) => {
       toast(message);
       done?.();
@@ -64,8 +66,8 @@ function WalkInDialog({
 }) {
   const client = useQueryClient();
   const [emergency, setEmergency] = useState(false);
-  const add = useMutation({
-    mutationFn: (body: Record<string, string>) => api.post<WalkInResult>('/api/queue/walk-ins', body),
+  const add = useSubmit({
+    mutationFn: (body: Record<string, string>, attempt) => api.post<WalkInResult>('/api/queue/walk-ins', body, attempt),
     onSuccess: (result) => {
       void client.invalidateQueries({ queryKey: ['queues'] });
       onAdded(result);

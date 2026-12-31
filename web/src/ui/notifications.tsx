@@ -1,11 +1,12 @@
 import type { Notification } from '@queueless/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.ts';
 import { dayTime } from '../lib/format.ts';
 import { useLiveInterval } from '../lib/live.ts';
 import { useSession, useTimezone } from '../lib/session.ts';
+import { useSubmit } from '../lib/submit.ts';
 import { Dialog, Empty, ErrorState, Loading } from './kit.tsx';
 import { toast } from './toast.tsx';
 
@@ -26,8 +27,8 @@ function PatientBell() {
     refetchInterval: useLiveInterval(),
   });
   const unread = query.data?.filter((n) => !n.readAt) ?? [];
-  const read = useMutation({
-    mutationFn: () => api.post('/api/notifications/read'),
+  const read = useSubmit({
+    mutationFn: (_: void, attempt) => api.post('/api/notifications/read', undefined, attempt),
     onSuccess: () => client.invalidateQueries({ queryKey: KEY }),
   });
 

@@ -1,10 +1,11 @@
 import type { AuditEntry, ResetLink, Role, User } from '@queueless/shared';
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, KeyRound, Pencil, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api.ts';
 import { dayTime } from '../lib/format.ts';
 import { useSession, useTimezone } from '../lib/session.ts';
+import { useSubmit } from '../lib/submit.ts';
 import {
   Badge,
   Button,
@@ -67,8 +68,9 @@ function CreateStaff({
   onCreated: (name: string, link: ResetLink) => void;
 }) {
   const client = useQueryClient();
-  const create = useMutation({
-    mutationFn: (body: Record<string, string>) => api.post<{ user: User; resetLink: ResetLink }>('/api/users', body),
+  const create = useSubmit({
+    mutationFn: (body: Record<string, string>, attempt) =>
+      api.post<{ user: User; resetLink: ResetLink }>('/api/users', body, attempt),
     onSuccess: ({ user, resetLink }) => {
       void client.invalidateQueries({ queryKey: ['users'] });
       onCreated(user.fullName, resetLink);
@@ -102,9 +104,13 @@ function CreateStaff({
 function EditUser({ user, onClose }: { user: User; onClose: () => void }) {
   const client = useQueryClient();
   const self = useSession().data?.id === user.id;
-  const save = useMutation({
-    mutationFn: (v: Record<string, string>) =>
-      api.put(`/api/users/${user.id}`, { fullName: v.fullName, phone: v.phone, isActive: self || v.isActive === 'on' }),
+  const save = useSubmit({
+    mutationFn: (v: Record<string, string>, attempt) =>
+      api.put(
+        `/api/users/${user.id}`,
+        { fullName: v.fullName, phone: v.phone, isActive: self || v.isActive === 'on' },
+        attempt,
+      ),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['users'] });
       toast('Account updated.');
@@ -160,9 +166,9 @@ export function AdminStaff() {
     queryFn: () => api.get<User[]>(`/api/users?${new URLSearchParams({ role, ...(q ? { q } : {}) })}`),
     placeholderData: keepPreviousData,
   });
-  const reset = useMutation({
-    mutationFn: (user: User) =>
-      api.post<ResetLink>(`/api/users/${user.id}/reset-link`).then((link) => ({ link, user })),
+  const reset = useSubmit({
+    mutationFn: (user: User, attempt) =>
+      api.post<ResetLink>(`/api/users/${user.id}/reset-link`, undefined, attempt).then((link) => ({ link, user })),
     onSuccess: ({ link, user }) => setDialog({ kind: 'link', name: user.fullName, link }),
     onError: (e) => toast(e.message, 'error'),
   });

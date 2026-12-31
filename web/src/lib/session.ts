@@ -1,6 +1,7 @@
 import type { Role, Settings, User } from '@queueless/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.ts';
+import { useSubmit } from './submit.ts';
 
 export function useSession() {
   return useQuery({
@@ -18,8 +19,8 @@ export const useTimezone = () => useClinic().data?.timezone ?? 'Asia/Kolkata';
 
 export function useLogout() {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: () => api.post('/api/auth/logout'),
+  return useSubmit({
+    mutationFn: (_: void, attempt) => api.post('/api/auth/logout', undefined, attempt),
     // Clear everything, so the next person on a shared computer sees none of it.
     onSuccess: () => {
       client.clear();
