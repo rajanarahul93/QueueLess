@@ -1,11 +1,11 @@
-import type { Appointment, ChatReply, DoctorCard } from '@queueless/shared';
+import type { Appointment, ChatReply, DaySlots, DoctorCard } from '@queueless/shared';
 import { sql } from 'kysely';
 import type { Op } from '../../core/context.ts';
 import { AppError, fromDatabase } from '../../core/errors.ts';
 import { addDays, addMinutes, formatWhen, localDateOf } from '../../core/time.ts';
 import { listAppointments } from '../appointments/repo.ts';
 import * as appointments from '../appointments/service.ts';
-import { listDoctorCards, listSlots } from '../doctors/service.ts';
+import { listDoctorCards, listSlots, listSlotsFor } from '../doctors/service.ts';
 import { minuteToTime, timeToMinute } from '../doctors/slots.ts';
 import { trackMine } from '../queue/service.ts';
 import { getSettings } from '../settings/service.ts';
@@ -96,11 +96,13 @@ const spread = <T>(items: T[], count: number): T[] =>
     : Array.from({ length: count }, (_, i) => items[Math.floor((i * items.length) / count)]!);
 
 async function freeSlots(t: Turn, doctorId: string, from: string, days: number) {
-  const list = await listSlots(t.op, doctorId, from, days);
-  return list
+  return onlyFree(await listSlots(t.op, doctorId, from, days));
+}
+
+const onlyFree = (list: DaySlots[]) =>
+  list
     .map((d) => ({ date: d.date, slots: d.slots.filter((s) => s.available).map((s) => s.startAt) }))
     .filter((d) => d.slots.length > 0);
-}
 
 async function upcomingVisits(t: Turn): Promise<Appointment[]> {
   const list = await listAppointments(t.op.db, { patientId: t.op.actor.id!, bookedOnly: true });
@@ -574,18 +576,17 @@ async function answerDoctors(t: Turn, u: Understood): Promise<Reply> {
   const date = u.dates[0]?.date ?? null;
   const usable = date !== null && date >= t.today && date <= addDays(t.today, t.settings.maxDaysAhead) ? date : null;
   const bookable = t.op.actor.role === 'patient';
-  const lines = await Promise.all(
-    chosen.map(async (d) => {
-      if (!usable)
-        return `${d.fullName}, ${d.specialty}: ${d.nextSlot ? `next free ${when(t, d.nextSlot)}` : 'no free times at the moment'}`;
-      const [day] = await freeSlots(t, d.id, usable, 1);
-      const label = dayLabel(t, `${usable}T06:00:00Z`);
-      if (!day) return `${d.fullName}, ${d.specialty}: nothing free on ${label}`;
-      return `${d.fullName}, ${d.specialty}: free on ${label} at ${spread(day.slots, 4)
-        .map((x) => timeLabel(t, x))
-        .join(', ')}`;
-    }),
-  );
+  const slots = usable ? await listSlotsFor(t.op, chosen, usable, 1) : null;
+  const lines = chosen.map((d) => {
+    if (!slots)
+      return `${d.fullName}, ${d.specialty}: ${d.nextSlot ? `next free ${when(t, d.nextSlot)}` : 'no free times at the moment'}`;
+    const [day] = onlyFree(slots.get(d.id)!);
+    const label = dayLabel(t, `${usable}T06:00:00Z`);
+    if (!day) return `${d.fullName}, ${d.specialty}: nothing free on ${label}`;
+    return `${d.fullName}, ${d.specialty}: free on ${label} at ${spread(day.slots, 4)
+      .map((x) => timeLabel(t, x))
+      .join(', ')}`;
+  });
   return say(
     lines,
     bookable
