@@ -15,6 +15,9 @@ export const notFound = (what: string) => new AppError(404, 'not_found', `${what
 export const conflict = (code: string, message: string, details?: unknown) => new AppError(409, code, message, details);
 export const forbidden = (message = 'You do not have permission to do that.') =>
   new AppError(403, 'forbidden', message);
+/** For actions that would shut other visitors out of the shared demo accounts. Use it when config.publicDemo is set. */
+export const offInDemo = (what: string) =>
+  new AppError(403, 'public_demo', `${what} is turned off in the public demo, because visitors share its accounts.`);
 export const invalid = (code: string, message: string) => new AppError(422, code, message);
 
 const CONSTRAINT_ERRORS: Record<string, () => AppError> = {

@@ -12,9 +12,8 @@
 - **Backend review:** 30 findings, 28 fixed. Realistic-volume benchmark and a test that breaks servers under load. See [BACKEND_REVIEW.md](BACKEND_REVIEW.md).
 - **UI redesign:** one design system based on the queue drawn as a line, applied to every screen, with keyboard shortcuts and patient search at reception.
 - **Public on GitHub:** CI passes there. It runs lint, type checks, the build, every unit and integration test, a dependency audit and the browser tests.
+- **Ready for a public demo:** a Railway setup file and [guide](DEPLOY_RAILWAY.md), protected demo accounts, resets every 6 hours and one-click logins. Not deployed yet.
+- **Browser tests at any hour:** CI runs them with the clock at 9 am, 5 pm and 11:30 pm India time.
 
 ## Next
 Ideas, not commitments: SMS or WhatsApp alerts, support for several clinics, a pilot with real consultation times.
-
-## Known issues
-- Browser tests need at least an hour left in the clinic's day (India time), because they book visits for today.

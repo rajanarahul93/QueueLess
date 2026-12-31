@@ -30,6 +30,13 @@ export async function getSettings(db: Db): Promise<Settings & { displayKey: stri
   return { ...(settings as Settings), displayKey: row.display_key };
 }
 
+export async function saveSettings(db: Db, input: Settings): Promise<void> {
+  const values = Object.fromEntries(
+    Object.entries(COLUMNS).map(([key, column]) => [column, input[key as keyof Settings]]),
+  );
+  await db.updateTable('clinic_settings').set(values).execute();
+}
+
 export async function updateSettings(op: Op, input: Settings): Promise<Settings> {
   const before = await getSettings(op.db);
   if (before.timezone !== input.timezone) {
@@ -49,10 +56,7 @@ export async function updateSettings(op: Op, input: Settings): Promise<Settings>
     if (open ?? queued)
       throw conflict('has_bookings', 'The timezone cannot change while there are booked or waiting patients.');
   }
-  const values = Object.fromEntries(
-    Object.entries(COLUMNS).map(([key, column]) => [column, input[key as keyof Settings]]),
-  );
-  await op.db.updateTable('clinic_settings').set(values).execute();
+  await saveSettings(op.db, input);
   const changed = (Object.keys(COLUMNS) as (keyof Settings)[]).filter((key) => before[key] !== input[key]);
   await audit(op, { action: 'settings.updated', entityType: 'settings', entityId: '1', details: { changed } });
   await publish(op.db, { event: { type: 'settings' } });

@@ -18,10 +18,10 @@ export function chatRoutes(app: App, ctx: AppContext): void {
       preHandler: async (req) => {
         const { role, id } = req.actor;
         if (role !== 'patient' && role !== 'guest') throw forbidden('The assistant is for patients.');
-        // Guests in the waiting room share one address, so their limit is higher.
+        // Guests in the waiting room share one address, so their limit is higher. Visitors share the demo's patient.
         await consume(
           ctx,
-          id
+          id && !ctx.config.publicDemo
             ? { bucket: `chat:${id}`, max: 80, windowMinutes: 5 }
             : { bucket: `chat:${req.ip}`, max: 300, windowMinutes: 5 },
         );

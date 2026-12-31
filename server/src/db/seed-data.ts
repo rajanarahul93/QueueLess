@@ -1,4 +1,26 @@
 /** Fictional people and doctors. Any resemblance to a real person is accidental. */
+import type { Settings } from '@queueless/shared';
+
+/** The same clinic as in migration 001, so a reset also undoes changes to the settings. */
+export const CLINIC: Settings = {
+  name: 'Asha Family Clinic',
+  address: '14 Lakeview Road, Indiranagar, Bengaluru 560038',
+  phone: '+91 80 5550 0142',
+  emergencyNumber: '112',
+  mentalHealthNumber: '14416',
+  timezone: 'Asia/Kolkata',
+  openingHours: 'Monday to Saturday, 9:00 am to 6:00 pm. Sunday, 10:00 am to 1:00 pm.',
+  parkingInfo: 'Free two-wheeler parking at the entrance. Car parking is available on Lakeview Road.',
+  paymentInfo: 'Pay at reception by cash, card or UPI after your visit. This app does not take payments.',
+  whatToBring: 'Bring a photo ID, any previous prescriptions and recent test reports.',
+  minNoticeMinutes: 30,
+  maxDaysAhead: 30,
+  cancelCutoffMinutes: 60,
+  graceMinutes: 10,
+  checkinOpensMinutes: 60,
+  maxUpcoming: 3,
+};
+
 const FIRST = (
   'Aarav Aditi Akash Amrita Anil Anjali Bhavna Chirag Deepa Dev Esha Farhan Gauri Harish Imran Isha Jaya Kabir Kiran ' +
   'Lakshmi Manish Maya Mohan Neha Nikhil Omar Pooja Priya Rahima Rajesh Ritu Rohit Sana Sanjay Shreya Sunil Tara Uma Varun Zoya'

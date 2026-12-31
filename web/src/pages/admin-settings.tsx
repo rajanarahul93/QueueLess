@@ -1,4 +1,4 @@
-import type { DisplayLink, Settings } from '@queueless/shared';
+import type { ClinicInfo, DisplayLink, Settings } from '@queueless/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../lib/api.ts';
 import { useClinic } from '../lib/session.ts';
@@ -56,7 +56,7 @@ export function AdminSettings() {
         attempt,
       ),
     onSuccess: (settings) => {
-      client.setQueryData(['clinic'], settings);
+      client.setQueryData<ClinicInfo>(['clinic'], (old) => old && { ...old, ...settings });
       toast('Clinic settings saved.');
     },
   });

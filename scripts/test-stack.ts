@@ -33,10 +33,19 @@ export async function assertTestDatabase(url: string): Promise<void> {
   if (ready.testDatabase !== true) throw new Error(`Refusing to run: ${url} does not use a test database.`);
 }
 
-export async function startTestStack(): Promise<void> {
+/**
+ * A timezone where it is now between 12:00 and 13:00. A clinic's queue belongs to one calendar day, so tests that
+ * book for today need hours left in that day. In a fixed timezone they fail every evening.
+ */
+export function middayTimezone(now = new Date()): string {
+  const hour = now.getUTCHours();
+  return `Etc/GMT${hour < 12 ? '' : '+'}${hour - 12}`; // In these names, "-5" means five hours ahead of UTC.
+}
+
+export async function startTestStack(timezone = 'Asia/Kolkata'): Promise<void> {
   compose('up', '-d', '--build', '--wait');
   await assertTestDatabase(TEST_URL);
-  compose('run', '--rm', 'migrate', 'node', 'server/src/db/reset-cli.ts');
+  compose('run', '--rm', 'migrate', 'node', 'server/src/db/reset-cli.ts', timezone);
 }
 
 /** Stops the containers but keeps them, so their logs can still be read. */

@@ -61,8 +61,9 @@ const dummyHash = hashPassword('not-a-real-password');
 
 export async function login(ctx: AppContext, ip: string, email: string, password: string): Promise<NewSession> {
   // The account limit is strict. The IP limit is loose because a clinic's patients share one Wi-Fi address.
+  // Visitors share the public demo's accounts, so there one visitor's failures must not lock out the others.
   const limits: Limit[] = [
-    { bucket: `login:account:${email}`, max: 10, windowMinutes: 15 },
+    { bucket: `login:account:${email}${ctx.config.publicDemo ? `:${ip}` : ''}`, max: 10, windowMinutes: 15 },
     { bucket: `login:ip:${ip}`, max: 100, windowMinutes: 15 },
   ];
   for (const limit of limits) await consume(ctx, limit);
