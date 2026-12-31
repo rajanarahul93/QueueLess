@@ -1,9 +1,17 @@
 name: queueless-clinic
 
+# Without a limit, Docker keeps every log line until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
 x-api: &api
   image: ${COMPOSE_PROJECT_NAME}-api
   restart: unless-stopped
   init: true
+  logging: *logging
   stop_grace_period: 15s
   environment: &api-env
     APP_ENV: ${APP_ENV:-demo}
@@ -25,6 +33,7 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: queueless
       POSTGRES_PASSWORD: ${DB_PASSWORD:-queueless}
@@ -71,6 +80,7 @@ services:
       context: .
       dockerfile: web/Dockerfile
     restart: unless-stopped
+    logging: *logging
     environment:
       API_RATE_PER_IP: ${API_RATE_PER_IP:-300}
     ports:
