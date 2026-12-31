@@ -8,6 +8,7 @@
 - **Milestone 5:** chatbot with typo tolerance, dates and times, confirmed changes, clinic questions and emergency warnings.
 - **Milestone 6:** admin overview (waits, no-shows, peak hours) and live waiting-room display with check-in code.
 - **Milestone 7:** accessibility checks on every page, whole-API permission test, load test, production configuration, CI workflow, documentation.
+- **After manual testing:** fixed 11 reported issues, plus double-click walk-ins and phone layout problems found while checking them.
 
 ## Next
 Ideas, not commitments: SMS or WhatsApp alerts, support for several clinics, a pilot with real consultation times.

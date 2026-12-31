@@ -30,12 +30,8 @@ it('protects every route that is not deliberately public', async () => {
   for (const { method, path } of routes) {
     const url = path.replace(/\{\w+\}/g, '00000000-0000-4000-8000-000000000000');
     const res = await h.app.inject({ method: method as 'GET', url, ...(method === 'GET' ? {} : { payload: {} }) });
-    // Validation runs before the role check, so a protected route may answer 400 to an empty body, never 2xx.
-    if (res.statusCode === 400 && !PUBLIC.includes(`${method} ${path}`)) {
-      expect(res.json().error.code, `${method} ${path}`).toBe('invalid_input');
-      continue;
-    }
-    if (res.statusCode !== 401 && res.statusCode !== 403) open.push(`${method} ${path}`);
+    // The login check comes before the body is read, so a guest learns nothing about its fields.
+    if (res.statusCode !== 401) open.push(`${method} ${path}`);
   }
   expect(open.sort()).toEqual(PUBLIC);
 });

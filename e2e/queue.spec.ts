@@ -43,14 +43,21 @@ test('reception handles walk-ins, an emergency, a no-show and a return', async (
   await reception.getByRole('radio', { name: /Dr Sameer Khan/ }).check();
 
   await reception.getByRole('button', { name: 'Add walk-in' }).click();
-  await reception.getByLabel('Patient name').fill('Walk In Person');
-  await reception.getByRole('button', { name: 'Add to queue' }).click();
+  await expect(reception.getByLabel('Patient name')).toBeFocused();
+  await reception.keyboard.type('Walk In Person');
+  // An impatient double click must still add one patient, with a key that makes a network retry safe.
+  const sent: (string | undefined)[] = [];
+  reception.on('request', (r) => {
+    if (r.url().endsWith('/api/queue/walk-ins')) sent.push(r.headers()['idempotency-key']);
+  });
+  await reception.getByRole('button', { name: 'Add to queue' }).dblclick();
   await expect(reception.getByRole('img', { name: /QR code to track token B-/ })).toBeVisible();
   const heading = await reception.getByRole('heading', { name: /^Token B-/ }).textContent();
   const token = heading!.replace('Token ', '');
   await reception.getByRole('button', { name: 'Done' }).click();
   const last = row(doctor, 'Waiting patients', 'Walk In Person');
-  await expect(last).toBeVisible();
+  await expect(last).toHaveCount(1);
+  expect(sent).toEqual([expect.stringMatching(/^[0-9a-f]{32}$/)]);
 
   // The walk-in's own phone, with no account.
   const link = await reception.request.get('/api/queues').then((r) => r.json());
@@ -66,14 +73,17 @@ test('reception handles walk-ins, an emergency, a no-show and a return', async (
     await reception.getByRole('button', { name: action, exact: true }).click();
   };
   await manage('Emergency')();
-  await reception.getByLabel('Reason').fill('Severe allergic reaction');
-  await reception.getByRole('button', { name: 'Make emergency' }).click();
+  // Typing straight away and pressing Enter must work, without clicking into the field first.
+  await expect(reception.getByLabel('Reason')).toBeFocused();
+  await reception.keyboard.type('Severe allergic reaction');
+  await reception.keyboard.press('Enter');
   await expect(doctor.getByRole('list', { name: 'Waiting patients' }).getByRole('listitem').first()).toContainText(
     'Emergency',
   );
   await expect(phone.getByText('You’re next')).toBeVisible();
 
   await manage('No-show')();
+  await expect(reception.getByRole('button', { name: 'Keep in queue' })).toBeFocused();
   await reception.getByRole('button', { name: 'Mark no-show' }).click();
   await expect(phone.getByText('You missed your turn')).toBeVisible();
   await reception.getByText(/^Finished today/).click();

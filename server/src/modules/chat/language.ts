@@ -207,8 +207,6 @@ const URGENT: string[][] = [
     'poisoned',
     'poisoning',
     'choking',
-    'suicide',
-    'suicidal',
     'anaphylaxis',
     'fainted',
     'collapsed',
@@ -245,11 +243,7 @@ const URGENT_PAIRS: [string[], string[]][] = [
     ['severe', 'unbearable', 'extreme'],
     ['pain', 'headache', 'burn', 'burns', 'allergic', 'allergy', 'injury'],
   ],
-  [
-    ['kill', 'hurt', 'harm'],
-    ['myself', 'himself', 'herself'],
-  ],
-  [['end'], ['life']],
+  [['hurt'], ['myself', 'himself', 'herself']],
   [
     ['slurred', 'numb', 'drooping'],
     ['speech', 'face', 'arm', 'side'],
@@ -259,6 +253,16 @@ const URGENT_PAIRS: [string[], string[]][] = [
     ['unresponsive', 'limp', 'swallowed'],
   ],
 ];
+
+/** Suicide and self-harm get their own reply. Checked before the physical emergencies above. */
+const CRISIS = ['suicide', 'suicidal'];
+const SELF = ['myself', 'himself', 'herself', 'self'];
+const CRISIS_PAIRS: [string[], string[]][] = [
+  [['kill', 'killing', 'harm', 'harming', 'hurting', 'cutting'], SELF],
+  [['end', 'ending'], ['life']],
+];
+const CRISIS_PHRASES =
+  / (want to|wants to|wanna) (die|end it) | (dont|not) want to live | (end|ending) it all | take my (own )?life | better off dead | (want to|wants to|wanna|going to|might) hurt (my|him|her) ?self /;
 
 const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const MONTHS = [
@@ -357,6 +361,8 @@ const VOCABULARY = new Set([
   ...Object.values(INTENTS).flatMap(words),
   ...URGENT.flat(),
   ...URGENT_PAIRS.flat(2),
+  ...CRISIS,
+  ...CRISIS_PAIRS.flat(2),
   ...EXTRA_WORDS,
 ]);
 
@@ -528,11 +534,14 @@ function findTime(tokens: string[], bareNumbers: boolean): TimeWish | null {
     else if (m) {
       let hour = Number(m[1]);
       const minutes = Number(m[2] ?? 0);
+      // "9am", "10:15" and "9 o'clock" are always times, even straight after "5 Jan".
+      const marked = Boolean(m[2] ?? m[3]) || tokens[i + 1] === 'oclock';
       const dateLike =
-        MONTHS.includes(tokens[i + 1] ?? '') ||
-        MONTHS.includes(previous) ||
-        /^(days?|weeks?|people|years?)$/.test(tokens[i + 1] ?? '');
-      const clear = Boolean(m[2] ?? m[3]) || cue || tokens[i + 1] === 'oclock' || (bareNumbers && !dateLike);
+        !marked &&
+        (MONTHS.includes(tokens[i + 1] ?? '') ||
+          MONTHS.includes(previous) ||
+          /^(days?|weeks?|people|years?)$/.test(tokens[i + 1] ?? ''));
+      const clear = marked || cue || bareNumbers;
       if (!clear || dateLike || hour > 23 || minutes > 59 || (m[3] && (hour > 12 || hour === 0))) continue;
       if (m[3] === 'am') hour %= 12;
       else if (m[3] === 'pm') hour = (hour % 12) + 12;
@@ -630,6 +639,8 @@ function findDoctors(raw: string[], doctors: DoctorName[]): { matches: string[];
 
 export interface Understood {
   urgent: boolean;
+  /** Mentions suicide or self-harm. Always urgent too. */
+  crisis: boolean;
   /** Intents by score, best first. Only ones with enough evidence are listed. */
   intents: { intent: Intent; score: number }[];
   /** The patient said not to do something, as in "don't cancel it". */
@@ -671,7 +682,9 @@ export function understand(
   const joined = ` ${tokens.join(' ')} `;
   const has = (list: string[]) => list.some((w) => tokens.includes(w));
 
-  const urgent = URGENT.some(has) || URGENT_PAIRS.some(([a, b]) => has(a) && has(b));
+  const pair = ([a, b]: [string[], string[]]) => has(a) && has(b);
+  const crisis = has(CRISIS) || CRISIS_PAIRS.some(pair) || CRISIS_PHRASES.test(joined);
+  const urgent = crisis || URGENT.some(has) || URGENT_PAIRS.some(pair);
 
   // "Don't" cancels out the action words that closely follow it.
   const negatedAt = new Set<number>();
@@ -712,6 +725,7 @@ export function understand(
 
   return {
     urgent,
+    crisis,
     intents,
     negated,
     dates,

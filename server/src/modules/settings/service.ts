@@ -9,6 +9,7 @@ const COLUMNS = {
   address: 'address',
   phone: 'phone',
   emergencyNumber: 'emergency_number',
+  mentalHealthNumber: 'mental_health_number',
   timezone: 'timezone',
   openingHours: 'opening_hours',
   parkingInfo: 'parking_info',

@@ -1,7 +1,7 @@
 name: queueless-clinic
 
 x-api: &api
-  image: queueless-clinic-api
+  image: ${COMPOSE_PROJECT_NAME}-api
   restart: unless-stopped
   init: true
   stop_grace_period: 15s
@@ -9,7 +9,7 @@ x-api: &api
     APP_ENV: ${APP_ENV:-demo}
     APP_SECRET: ${APP_SECRET:-local-development-secret-change-me-please}
     PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8088}
-    DATABASE_URL: postgres://queueless:${DB_PASSWORD:-queueless}@db:5432/queueless
+    DATABASE_URL: postgres://queueless:${DB_PASSWORD:-queueless}@db:5432/${DB_NAME:-queueless}
     DB_POOL_MAX: 10
     LOG_LEVEL: ${LOG_LEVEL:-info}
   depends_on:
@@ -28,7 +28,7 @@ services:
     environment:
       POSTGRES_USER: queueless
       POSTGRES_PASSWORD: ${DB_PASSWORD:-queueless}
-      POSTGRES_DB: queueless
+      POSTGRES_DB: ${DB_NAME:-queueless}
     ports:
       - '127.0.0.1:${DB_PORT:-5434}:5432'
     volumes:
@@ -66,7 +66,7 @@ services:
       INSTANCE_ID: api2
 
   web:
-    image: queueless-clinic-web
+    image: ${COMPOSE_PROJECT_NAME}-web
     build:
       context: .
       dockerfile: web/Dockerfile

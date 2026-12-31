@@ -14,7 +14,7 @@ import { readOp, requireRole, type App } from '../../core/http.ts';
 import * as service from './service.ts';
 
 export function accountRoutes(app: App, ctx: AppContext): void {
-  const admin = { preHandler: requireRole('admin') };
+  const admin = { onRequest: requireRole('admin') };
   const params = z.object({ id });
 
   // Responses with one-time links are deliberately not stored for idempotent replay.
@@ -38,7 +38,7 @@ export function accountRoutes(app: App, ctx: AppContext): void {
   app.get(
     '/api/patients',
     {
-      preHandler: requireRole('receptionist', 'admin'),
+      onRequest: requireRole('receptionist', 'admin'),
       schema: {
         tags: ['Accounts'],
         summary: 'Find registered patients',

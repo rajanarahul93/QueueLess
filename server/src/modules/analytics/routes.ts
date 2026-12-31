@@ -8,7 +8,7 @@ export function analyticsRoutes(app: App, ctx: AppContext): void {
   app.get(
     '/api/analytics',
     {
-      preHandler: requireRole('admin'),
+      onRequest: requireRole('admin'),
       schema: {
         tags: ['Analytics'],
         summary: 'Waits, no-shows and peak hours',

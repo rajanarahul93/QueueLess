@@ -29,6 +29,22 @@ import { queueRoutes } from './modules/queue/routes.ts';
 import { settingsRoutes } from './modules/settings/routes.ts';
 import { liveUpdates } from './realtime/live.ts';
 
+/** Writes that ignore Idempotency-Key: safe to repeat, or answered with a one-time link that must not be stored. */
+const NOT_IDEMPOTENT = /^\/api\/(auth\/|users(\/|$)|doctors$)/;
+const documentRoute: typeof jsonSchemaTransform = (input) => {
+  const { schema, url } = jsonSchemaTransform(input);
+  if (input.route.method === 'GET' || NOT_IDEMPOTENT.test(url) || schema.hide) return { schema, url };
+  const key = {
+    type: 'string',
+    minLength: 8,
+    maxLength: 100,
+    description:
+      'A unique value for this action. Repeating the request with the same key returns the first result instead of ' +
+      'changing anything again. Reusing a key for a different request gives 422. Ignored for guests.',
+  };
+  return { schema: { ...schema, headers: { type: 'object', properties: { 'Idempotency-Key': key } } }, url };
+};
+
 export async function buildApp(config: Config, clock: () => Date = () => new Date()) {
   const { pool, db } = createDb(config.DATABASE_URL, config.DB_POOL_MAX);
   const app = Fastify({
@@ -67,7 +83,7 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
     openapi: {
       info: { title: 'QueueLess API', version: '1.0.0', description: 'Live queue and appointments for clinics.' },
     },
-    transform: jsonSchemaTransform,
+    transform: documentRoute,
   });
   await app.register(swaggerUi, { routePrefix: '/api/docs' });
 
@@ -97,9 +113,13 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
         field: v.instancePath.replace(/^\//, '').replaceAll('/', '.'),
         message: v.message ?? 'Invalid value',
       }));
-      return reply
-        .code(400)
-        .send({ error: { code: 'invalid_input', message: details[0]?.message ?? 'Check the form.', details } });
+      const first = details[0]!;
+      // "maxDaysAhead" reads as "max days ahead", "rules.0.end" as "end" and "doctorId" as "doctor".
+      const label = (first.field.split('.').at(-1) ?? '')
+        .replace(/(?<=.)(Id|At|Inr)$/, '')
+        .replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+      const message = label ? `Check ${label}: ${first.message}` : first.message;
+      return reply.code(400).send({ error: { code: 'invalid_input', message, details } });
     }
     const known = error instanceof AppError ? error : fromDatabase(error);
     if (known) {
@@ -125,8 +145,9 @@ export async function buildApp(config: Config, clock: () => Date = () => new Dat
   app.get('/health/live', { schema: { hide: true } }, () => ({ status: 'ok' }));
   app.get('/health/ready', { schema: { hide: true } }, async (req, reply) => {
     try {
-      await pool.query('SELECT 1');
-      return { status: 'ok' };
+      const { rows } = await pool.query<{ name: string }>('SELECT current_database() AS name');
+      // The browser and load tests refuse to run without this mark.
+      return { status: 'ok', ...(rows[0]!.name.endsWith('_test') ? { testDatabase: true } : {}) };
     } catch (error) {
       req.log.error({ err: error }, 'readiness check failed');
       return reply.code(503).send({ status: 'unavailable' });

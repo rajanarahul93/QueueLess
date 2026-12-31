@@ -119,7 +119,7 @@ export function PatientLayout({ extras }: { extras?: ReactNode }) {
       <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-10">
         <Outlet />
       </main>
-      <footer className="border-t border-line px-4 py-6 pb-24 text-sm text-muted lg:pb-6">
+      <footer className="border-t border-line px-4 py-6 pr-20 pb-24 text-sm text-muted lg:pr-4 lg:pb-6">
         <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-x-8 gap-y-1">
           <span>{clinic.data ? `${clinic.data.name}, ${clinic.data.address}` : '\u00a0'}</span>
           {clinic.data && (

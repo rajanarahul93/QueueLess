@@ -1,6 +1,29 @@
 import { z } from 'zod';
 import { APPOINTMENT_STATUSES, QUEUE_STATUSES } from './states.ts';
 
+/** Plain wording for every rule below that has no message of its own. People see these next to the field. */
+z.config({
+  customError: (issue) => {
+    switch (issue.code) {
+      case 'invalid_type':
+        if (issue.input === undefined || issue.input === null) return 'This is required';
+        return issue.expected === 'number' || issue.expected === 'int' ? 'Enter a whole number' : 'This is not valid';
+      case 'too_small':
+        if (issue.origin !== 'string') return `Enter ${issue.minimum} or more`;
+        return issue.minimum === 1 ? 'This is required' : `Enter at least ${issue.minimum} characters`;
+      case 'too_big':
+        return issue.origin === 'string' ? `Use at most ${issue.maximum} characters` : `Enter ${issue.maximum} or less`;
+      case 'invalid_format':
+        if (issue.format === 'datetime') return 'Choose a valid date and time';
+        return issue.format === 'date' ? 'Choose a valid date' : 'This is not valid';
+      case 'invalid_value':
+        return 'Choose one of the options';
+      default:
+        return 'This is not valid';
+    }
+  },
+});
+
 export const ROLES = ['patient', 'receptionist', 'doctor', 'admin'] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -14,6 +37,12 @@ export const phone = z
   .string()
   .trim()
   .regex(/^\+?[0-9][0-9 -]{7,16}$/, 'Enter a valid phone number');
+/** Short numbers such as 112 are allowed. People are told to call these, so nothing else is. */
+const helpline = z
+  .string()
+  .trim()
+  .max(20)
+  .regex(/^\+?\d[\d ]+$/, 'Use only digits and spaces, with an optional + first');
 const email = z.string().trim().toLowerCase().max(160).pipe(z.email('Enter a valid email address'));
 const password = z.string().min(10, 'Use at least 10 characters').max(128, 'Use at most 128 characters');
 
@@ -49,7 +78,8 @@ export const Settings = z.object({
   name: name,
   address: z.string().trim().min(5).max(240),
   phone,
-  emergencyNumber: z.string().trim().min(2).max(20),
+  emergencyNumber: helpline,
+  mentalHealthNumber: helpline,
   timezone: z.string().refine((tz) => {
     try {
       new Intl.DateTimeFormat('en', { timeZone: tz });

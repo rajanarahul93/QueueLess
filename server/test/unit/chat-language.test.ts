@@ -120,7 +120,6 @@ describe('urgent symptoms', () => {
     'heavy bleeding',
     'the bleeding wont stop',
     'book an appointment, severe headache',
-    'I want to kill myself',
     'heart attack',
     'this is an emergency',
     'chest paim',
@@ -135,6 +134,54 @@ describe('urgent symptoms', () => {
     'blood test results',
     'my son has a cough',
   ])('not: %s', (text) => expect(read(text).urgent).toBe(false));
+});
+
+describe('thoughts of suicide or self-harm', () => {
+  it.each([
+    'I want to kill myself',
+    'im going to kill my self',
+    'i feel suicidal',
+    'feeling sucidal',
+    'I want to die',
+    'i wanna die',
+    "I don't want to live anymore",
+    'thinking about ending my life',
+    'I want to end it all',
+    'i want to hurt myself',
+    'my son wants to kill himself',
+    'self harm',
+    'i keep hurting myself',
+  ])('%s', (text) => expect(read(text)).toMatchObject({ urgent: true, crisis: true }));
+  it.each(['I hurt myself falling off my bike', 'heavy bleeding', 'he took an overdose'])('urgent only: %s', (text) =>
+    expect(read(text)).toMatchObject({ urgent: true, crisis: false }),
+  );
+  it.each(['I want to end this chat', 'cancel it all', 'do you live here'])('neither: %s', (text) =>
+    expect(read(text)).toMatchObject({ urgent: false, crisis: false }),
+  );
+});
+
+describe('a time straight after a date', () => {
+  it.each([
+    ['book dr iyer 5 jan 9am', 540],
+    ['book dr iyer 5 jan 10:15am', 615],
+    ['book dr iyer 5 jan 2:30pm', 870],
+    ['book dr iyer 5 jan 9 am', 540],
+    ['book dr iyer 5th january 9 oclock', 540],
+    ['book dr iyer jan 5 9am', 540],
+    ['book dr iyer 5 jan at 9am', 540],
+    ['book dr iyer 9am 5 jan', 540],
+    ['book dr iyer 5/1 at 9am', 540],
+    ['book dr iyer tuesday 9am', 540],
+  ])('%s', (text, minute) => {
+    const { dates, time } = read(text);
+    expect(dates.map((d) => d.date)).toEqual(['2027-01-05']);
+    expect(time).toEqual({ exact: minute });
+  });
+  it('still reads the number in a date as a date', () => {
+    expect(read('5 jan', true).time).toBeNull();
+    expect(read('jan 5', true).time).toBeNull();
+    expect(read('5 jan 2027', true).time).toBeNull();
+  });
 });
 
 describe('dates', () => {

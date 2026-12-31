@@ -49,4 +49,14 @@ test('a guest gets answers, a login prompt and an emergency warning', async ({ b
   await chat.getByLabel('Message').fill('i have chest pain');
   await chat.getByRole('button', { name: 'Send' }).click();
   await expect(chat.getByText(/This may be an emergency\. Call 112 now/)).toBeVisible();
+  await chat.getByLabel('Message').fill('i want to die');
+  await chat.getByRole('button', { name: 'Send' }).click();
+  await expect(chat.getByText(/calling Tele-MANAS on 14416/)).toBeInViewport();
+
+  // The chat button must not hide the emergency number at the bottom of the page.
+  await page.keyboard.press('Escape');
+  await page.mouse.wheel(0, 5000);
+  const number = (await page.getByText(/In an emergency call 112/).boundingBox())!;
+  const button = (await page.getByRole('button', { name: 'Clinic assistant' }).boundingBox())!;
+  expect(number.x + number.width).toBeLessThanOrEqual(button.x);
 });

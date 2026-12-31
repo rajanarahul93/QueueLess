@@ -248,7 +248,7 @@ export function ScheduleEditor({ doctorId }: { doctorId: string }) {
             <Button busy={save.isPending} onClick={() => save.mutate({ change: conflicts.change, confirm: true })}>
               Change hours and flag visits
             </Button>
-            <Button variant="secondary" onClick={() => setConflicts(null)}>
+            <Button variant="secondary" data-autofocus onClick={() => setConflicts(null)}>
               Keep current hours
             </Button>
           </div>

@@ -83,7 +83,7 @@ export function authRoutes(app: App, ctx: AppContext): void {
   app.post(
     '/api/auth/password',
     {
-      preHandler: requireLogin,
+      onRequest: requireLogin,
       schema: {
         tags: ['Auth'],
         summary: 'Change password and end all sessions',

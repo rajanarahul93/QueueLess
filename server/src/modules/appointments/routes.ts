@@ -8,9 +8,9 @@ import * as service from './service.ts';
 export function appointmentRoutes(app: App, ctx: AppContext): void {
   const tags = ['Appointments'];
   const params = z.object({ id });
-  const patient = { preHandler: requireRole('patient') };
-  const staff = { preHandler: requireRole('receptionist', 'admin') };
-  const canChange = { preHandler: requireRole('patient', 'receptionist', 'admin') };
+  const patient = { onRequest: requireRole('patient') };
+  const staff = { onRequest: requireRole('receptionist', 'admin') };
+  const canChange = { onRequest: requireRole('patient', 'receptionist', 'admin') };
 
   app.get(
     '/api/appointments/mine',

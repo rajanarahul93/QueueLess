@@ -35,7 +35,7 @@ export function Toasts() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex flex-col items-center gap-2 lg:bottom-6"
+      className="pointer-events-none fixed inset-x-4 top-18 z-50 flex flex-col items-center gap-2 lg:top-auto lg:bottom-6"
     >
       {items.map(({ id, tone, text }) => {
         const Icon = ICON[tone];

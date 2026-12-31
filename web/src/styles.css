@@ -88,18 +88,6 @@
   letter-spacing: -0.03em;
 }
 
-/* The patient's token is drawn as a paper ticket: two notches and a tear line. */
-@utility ticket {
-  --notch: 11px;
-  --tear: 62%;
-  -webkit-mask:
-    radial-gradient(circle var(--notch) at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle var(--notch) at 100% var(--tear), #0000 98%, #000) right / 51% 100% no-repeat;
-  mask:
-    radial-gradient(circle var(--notch) at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle var(--notch) at 100% var(--tear), #0000 98%, #000) right / 51% 100% no-repeat;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

@@ -126,7 +126,7 @@ npm ci
 npm run check
 ```
 
-That runs lint, type checks, the build, and 305 unit and integration tests. The browser tests cover every role, live updates across separate sessions, and accessibility on every page:
+That runs lint, type checks, the build, and 341 unit and integration tests. The browser tests cover every role, live updates across separate sessions, and accessibility on every page:
 
 ```bash
 npm run test:e2e:install
@@ -136,10 +136,16 @@ npm run test:e2e:install
 npm run test:e2e
 ```
 
-The browser and load tests reset the demo data. Browser tests need at least an hour left in the clinic's day (India time), because they book visits for today. The load test needs the per-address limit raised first:
+The browser and load tests start their own copy of the app, with its own database, on ports 8089 and 5435. They never touch the demo data, and refuse to run against a database that is not marked for testing. Browser tests need at least an hour left in the clinic's day (India time), because they book visits for today.
 
 ```bash
-API_RATE_PER_IP=100000 docker compose up -d --wait && npm run test:load
+npm run test:load
+```
+
+The test copy is stopped afterwards but kept, so its logs can be read. To delete it:
+
+```bash
+docker compose -p queueless-test down -v
 ```
 
 For development with live reload, stop the Docker app but keep the database, then open http://localhost:5173:

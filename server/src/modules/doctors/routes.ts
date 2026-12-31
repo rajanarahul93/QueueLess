@@ -19,8 +19,8 @@ import * as service from './service.ts';
 
 export function doctorRoutes(app: App, ctx: AppContext): void {
   const params = z.object({ id });
-  const admin = { preHandler: requireRole('admin') };
-  const scheduler = { preHandler: requireRole('doctor', 'admin') };
+  const admin = { onRequest: requireRole('admin') };
+  const scheduler = { onRequest: requireRole('doctor', 'admin') };
   const tags = ['Doctors'];
 
   app.get(
@@ -31,7 +31,7 @@ export function doctorRoutes(app: App, ctx: AppContext): void {
   app.get(
     '/api/doctors/all',
     {
-      preHandler: requireRole('receptionist', 'admin'),
+      onRequest: requireRole('receptionist', 'admin'),
       schema: { tags, summary: 'All doctors, including inactive', response: { 200: z.array(Doctor) } },
     },
     () => listDoctors(ctx.db, { activeOnly: false }),

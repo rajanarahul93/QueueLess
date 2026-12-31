@@ -1,15 +1,19 @@
-import { expect, PASSWORD, session, STAFF, test } from './helpers.ts';
+import { expect, newPatient, PASSWORD, session, STAFF, test } from './helpers.ts';
 
 test('an admin adds a receptionist, who sets a password and logs in', async ({ browser }) => {
   const admin = await session(browser, STAFF.admin);
   await admin.goto('/admin/staff');
   await admin.getByRole('button', { name: 'Add staff' }).click();
   const email = `desk.${Date.now()}@example.test`;
-  await admin.getByLabel('Full name').fill('Leena Paul');
+  await expect(admin.getByLabel('Full name')).toBeFocused();
+  await admin.keyboard.type('Leena Paul');
   await admin.getByLabel('Email').fill(email);
   await admin.getByLabel('Phone').fill('+91 98450 00009');
   await admin.getByRole('button', { name: 'Add and get password link' }).click();
   const link = await admin.getByText(/\/reset#/).textContent();
+  // Nothing to fill in here, so a stray Enter must not close the only view of the link.
+  await admin.keyboard.press('Enter');
+  await expect(admin.getByText(/\/reset#/)).toBeVisible();
 
   const staff = await session(browser, null);
   await staff.goto(new URL(link!).pathname + new URL(link!).hash);
@@ -21,12 +25,31 @@ test('an admin adds a receptionist, who sets a password and logs in', async ({ b
   await expect(staff.getByRole('heading', { name: 'Reception' })).toBeVisible();
 });
 
+test('a patient who resets their password while logged in is asked to log in again', async ({ browser }) => {
+  const phone = await session(browser, null, { mobile: true });
+  const email = await newPatient(phone, 'Reset Person');
+  const { id } = (await (await phone.request.get('/api/auth/me')).json()).user as { id: string };
+  const admin = await session(browser, STAFF.admin);
+  const { url } = await (await admin.request.post(`/api/users/${id}/reset-link`)).json();
+  await phone.goto(new URL(url).pathname + new URL(url).hash);
+  await expect(phone.getByRole('button', { name: 'Log out' })).toBeVisible();
+  await phone.getByLabel('New password').fill('a brand new password');
+  await phone.getByRole('button', { name: 'Save password' }).click();
+  await expect(phone.getByRole('heading', { name: 'Log in' })).toBeVisible();
+  await expect(phone.getByRole('button', { name: 'Log out' })).toBeHidden();
+  await phone.getByLabel('Email').fill(email);
+  await phone.getByLabel('Password').fill('a brand new password');
+  await phone.getByRole('button', { name: 'Log in' }).click();
+  await expect(phone.getByRole('heading', { name: 'My visits' })).toBeVisible();
+});
+
 test('an admin adds a doctor with working hours, who then appears to patients', async ({ browser }) => {
   const admin = await session(browser, STAFF.admin);
   await admin.goto('/admin/doctors');
   await admin.getByRole('button', { name: 'Add doctor' }).click();
   const name = `Dr Tessa ${Date.now()}`;
-  await admin.getByLabel('Full name').fill(name);
+  await admin.keyboard.type(name.replace('Dr ', ''));
+  await expect(admin.getByLabel('Full name')).toHaveValue(name);
   await admin.getByLabel('Email').fill(`tessa.${Date.now()}@example.test`);
   await admin.getByLabel('Phone').fill('+91 98450 00010');
   await admin.getByLabel('Specialty').fill('Cardiology');
@@ -71,6 +94,7 @@ test('a doctor adds leave over bookings, and reception is asked to move them', a
   await doctor.getByLabel('To', { exact: true }).fill('22:00');
   await doctor.getByRole('button', { name: 'Add to schedule' }).click();
   await expect(doctor.getByRole('dialog')).toContainText('Leave Clash');
+  await expect(doctor.getByRole('button', { name: 'Keep current hours' })).toBeFocused();
   await doctor.getByRole('button', { name: 'Change hours and flag visits' }).click();
   await expect(doctor.getByText('Schedule updated.')).toBeVisible();
 

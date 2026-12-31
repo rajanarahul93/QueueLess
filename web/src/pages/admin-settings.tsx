@@ -22,6 +22,7 @@ const DETAILS: [Key, string, string?][] = [
   ['address', 'Address'],
   ['phone', 'Reception phone'],
   ['emergencyNumber', 'Emergency number'],
+  ['mentalHealthNumber', 'Mental health line', 'Tele-MANAS. The assistant gives it to anyone who mentions suicide'],
   ['timezone', 'Timezone', 'An IANA name such as Asia/Kolkata'],
   ['openingHours', 'Opening hours', 'Shown to patients and used by the assistant'],
   ['parkingInfo', 'Parking'],
@@ -37,6 +38,7 @@ const RULES: [Key, string, string][] = [
   ['maxUpcoming', 'Upcoming visits per patient', 'Maximum active bookings at once'],
 ];
 const LONG = new Set<Key>(['openingHours', 'parkingInfo', 'paymentInfo', 'whatToBring']);
+const CALLED = new Set<Key>(['emergencyNumber', 'mentalHealthNumber']);
 const NUMERIC = new Set<Key>(RULES.map(([key]) => key));
 
 export function AdminSettings() {
@@ -61,6 +63,14 @@ export function AdminSettings() {
         key={key}
         {...shared}
         {...(NUMERIC.has(key) ? { type: 'number', min: 0, inputMode: 'numeric', required: true } : {})}
+        {...(CALLED.has(key)
+          ? {
+              type: 'tel',
+              required: true,
+              pattern: '\\+?[0-9][0-9 ]+',
+              title: 'Digits and spaces, with an optional + first',
+            }
+          : {})}
       />
     );
   };

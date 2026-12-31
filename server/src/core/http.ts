@@ -21,7 +21,10 @@ export type App = FastifyInstance<
   ZodTypeProvider
 >;
 
-/** Server-side role check. The UI hides controls too, but this is the check that counts. */
+/**
+ * Server-side role check. The UI hides controls too, but this is the check that counts.
+ * Use it as onRequest, so it runs before the body is read and guests learn nothing about the fields.
+ */
 export const requireRole =
   (...roles: Role[]) =>
   async (req: FastifyRequest): Promise<void> => {
