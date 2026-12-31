@@ -456,6 +456,7 @@ export async function trackMine(op: Op): Promise<Tracking[]> {
 
 /** A walk-in has no account, so their private link carries a signature that cannot be guessed. */
 export async function trackingLink(op: Op, entryId: string): Promise<TrackingLink> {
+  if (!(await repo.findEntry(op.db, entryId))) throw notFound('That queue entry');
   const url = `${op.config.PUBLIC_URL}/track/${entryId}.${sign(op.config.APP_SECRET, 'track', entryId)}`;
   return { url, qr: await qrDataUrl(url) };
 }
