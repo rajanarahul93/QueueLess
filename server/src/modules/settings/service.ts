@@ -1,6 +1,7 @@
 import type { Settings } from '@queueless/shared';
 import type { Op } from '../../core/context.ts';
 import { audit } from '../../core/audit.ts';
+import { conflict } from '../../core/errors.ts';
 import { publish } from '../../core/events.ts';
 import type { Db } from '../../db/types.ts';
 
@@ -31,6 +32,23 @@ export async function getSettings(db: Db): Promise<Settings & { displayKey: stri
 
 export async function updateSettings(op: Op, input: Settings): Promise<Settings> {
   const before = await getSettings(op.db);
+  if (before.timezone !== input.timezone) {
+    // Every open visit is stored under its date in the old timezone.
+    const open = await op.db
+      .selectFrom('appointments')
+      .select('id')
+      .where('status', 'in', ['booked', 'checked_in'])
+      .limit(1)
+      .executeTakeFirst();
+    const queued = await op.db
+      .selectFrom('queue_entries')
+      .select('id')
+      .where('status', 'in', ['waiting', 'called', 'in_consultation'])
+      .limit(1)
+      .executeTakeFirst();
+    if (open ?? queued)
+      throw conflict('has_bookings', 'The timezone cannot change while there are booked or waiting patients.');
+  }
   const values = Object.fromEntries(
     Object.entries(COLUMNS).map(([key, column]) => [column, input[key as keyof Settings]]),
   );

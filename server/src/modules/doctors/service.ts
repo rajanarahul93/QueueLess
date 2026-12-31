@@ -290,6 +290,9 @@ export async function addException(
   });
   await announce(op, doctorId);
   return getSchedule(op, doctorId);
+  // The clocks skip an hour on one night a year in some places.
+  if (endAt <= startAt)
+    throw invalid('no_such_time', 'That time does not exist on this day, because the clocks change.');
 }
 
 export async function removeException(op: Op, doctorId: string, id: string, confirm: boolean): Promise<DoctorSchedule> {
