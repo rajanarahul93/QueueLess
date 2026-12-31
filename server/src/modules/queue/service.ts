@@ -374,9 +374,12 @@ export async function markAppointmentNoShow(op: Op, appointmentId: string): Prom
 
 /** Closes an entry left open on an earlier day. Its length is unknown, so it is kept out of the statistics. */
 export async function closeStaleEntry(op: Op, id: string): Promise<void> {
-  const entry = await repo.findEntry(op.db, id);
-  if (!entry) return;
-  await repo.lockDay(op.db, entry.doctor_id, entry.service_date);
+  const found = await repo.findEntry(op.db, id);
+  if (!found) return;
+  await repo.lockDay(op.db, found.doctor_id, found.service_date);
+  // Read again now that the queue is locked. Someone may have just finished it.
+  const entry = (await repo.findEntry(op.db, id))!;
+  if (!['waiting', 'called', 'in_consultation'].includes(entry.status)) return;
   const seen = entry.status === 'in_consultation';
   await transition(op, entry, seen ? 'completed' : 'left', {
     auto_closed: true,
