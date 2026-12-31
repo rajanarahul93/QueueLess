@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 const PORT = process.env.TEST_APP_PORT ?? '8089';
 export const TEST_URL = `http://localhost:${PORT}`;
 
-const compose = (...args: string[]) =>
+export const compose = (...args: string[]) =>
   execFileSync('docker', ['compose', ...args], {
     stdio: ['ignore', 'ignore', 'inherit'],
     env: {

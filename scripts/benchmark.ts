@@ -217,6 +217,13 @@ if (args.includes('--memory')) {
     `\nMemory over 10 minutes at 50 requests/s (${r.non2xx + r.errors} failed of ${r.requests.total}), api1 / api2 / db:`,
   );
   memory.filter((_, i) => i % 4 === 0 || i === memory.length - 1).forEach((m) => console.log(m.join(' / ')));
+  const apis = ['queueless-test-api1-1', 'queueless-test-api2-1'];
+  console.log(
+    'Restarts of api1 and api2:',
+    docker('inspect', '-f', '{{.RestartCount}}', ...apis)
+      .trim()
+      .split('\n'),
+  );
 }
 mkdirSync('.tmp', { recursive: true });
 writeFileSync(
