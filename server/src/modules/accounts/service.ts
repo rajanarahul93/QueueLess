@@ -59,11 +59,12 @@ export async function updateUser(
   return authRepo.toUser(row);
 }
 
-/** Switching off a doctor or patient must not strand visits that are already booked. */
+/** Switching off a doctor or patient must not strand visits that are booked, or patients who are waiting. */
 async function requireNoUpcoming(op: Op, userId: string): Promise<void> {
-  // Same lock as booking, so a visit cannot be added while the account is being switched off.
-  await op.db.selectFrom('users').select('id').where('id', '=', userId).forNoKeyUpdate().execute();
+  // Same locks as booking and check-in, so nothing can be added while the account is being switched off.
+  // The doctor comes first, as in updateDoctor, so two edits of one doctor cannot deadlock.
   await op.db.selectFrom('doctors').select('id').where('id', '=', userId).forNoKeyUpdate().execute();
+  await op.db.selectFrom('users').select('id').where('id', '=', userId).forNoKeyUpdate().execute();
   const open = await op.db
     .selectFrom('appointments')
     .select('id')
@@ -73,6 +74,14 @@ async function requireNoUpcoming(op: Op, userId: string): Promise<void> {
     .limit(1)
     .executeTakeFirst();
   if (open) throw conflict('has_bookings', 'This person has upcoming visits. Move or cancel them first.');
+  const waiting = await op.db
+    .selectFrom('queue_entries')
+    .select('id')
+    .where('doctor_id', '=', userId)
+    .where('status', 'in', ['waiting', 'called', 'in_consultation'])
+    .limit(1)
+    .executeTakeFirst();
+  if (waiting) throw conflict('has_queue', 'This doctor still has patients in the queue. Finish the queue first.');
 }
 
 export async function issueResetLink(op: Op, userId: string): Promise<ResetLink> {

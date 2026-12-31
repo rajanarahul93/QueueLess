@@ -158,6 +158,16 @@ async function addEntry(
   return id;
 }
 
+/**
+ * Nobody may join the queue of a doctor who is being switched off, because that queue is no longer shown.
+ * Taken before the queue lock and any visit, the same order as a schedule change, so the two cannot deadlock.
+ */
+async function requireActiveDoctor(op: Op, doctorId: string): Promise<void> {
+  await op.db.selectFrom('doctors').select('id').where('id', '=', doctorId).forShare().execute();
+  const [doctor] = await listDoctors(op.db, { id: doctorId, activeOnly: true });
+  if (!doctor) throw notFound('That doctor');
+}
+
 /** Turns a booking into a place in the queue. The caller has already checked who is allowed to do this. */
 export async function checkIn(op: Op, appointmentId: string): Promise<QueueEntry> {
   const found = await op.db
@@ -166,6 +176,7 @@ export async function checkIn(op: Op, appointmentId: string): Promise<QueueEntry
     .where('id', '=', appointmentId)
     .executeTakeFirst();
   if (!found) throw notFound('That visit');
+  await requireActiveDoctor(op, found.doctor_id);
   return changeQueue(op, found.doctor_id, async (day) => {
     const settings = await getSettings(op.db);
     const appointment = (await lockAppointment(op.db, appointmentId))!;
@@ -218,8 +229,7 @@ export async function addWalkIn(
   op: Op,
   input: { doctorId: string; patientName: string; patientPhone: string; reason: string; emergencyReason: string },
 ): Promise<WalkInResult> {
-  const [doctor] = await listDoctors(op.db, { id: input.doctorId, activeOnly: true });
-  if (!doctor) throw notFound('That doctor');
+  await requireActiveDoctor(op, input.doctorId);
   const entry = await changeQueue(op, input.doctorId, async (day) => {
     const id = await addEntry(op, day, {
       doctor_id: input.doctorId,
