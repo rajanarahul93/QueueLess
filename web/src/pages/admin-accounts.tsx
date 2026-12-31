@@ -328,7 +328,7 @@ export function AdminAudit() {
                         ? `${e.fromStatus ? `${words(e.fromStatus)} → ` : ''}${words(e.toStatus)}`
                         : 'No status change'}
                     </td>
-                    <td className="max-w-md py-2.5 break-words text-muted">{describeDetails(e.details)}</td>
+                    <td className="max-w-md py-2.5 break-words text-muted">{describeDetails(e.details, tz)}</td>
                   </tr>
                 ))}
               </tbody>

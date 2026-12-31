@@ -1,5 +1,7 @@
 # QueueLess
 
+[![CI](https://github.com/rajanarahul93/QueueLess/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rajanarahul93/QueueLess/actions/workflows/ci.yml)
+
 A live queue and appointment system for clinics. Patients book a visit, check in with their phone and see their real place in the queue with an honest waiting time.
 
 ![Reception: queues for five doctors, waiting patients and expected arrivals](docs/screenshots/reception.png)
@@ -157,7 +159,7 @@ npm ci
 npm run check
 ```
 
-That runs lint, type checks, the build, and 364 unit and integration tests. The browser tests cover every role, live updates across separate sessions, and accessibility on every page:
+That runs lint, type checks, the build, and 370 unit and integration tests. The browser tests cover every role, live updates across separate sessions, and accessibility on every page:
 
 ```bash
 npm run test:e2e:install
@@ -193,7 +195,6 @@ docker compose stop web api1 api2 && npm run dev
 
 - [Decisions](docs/DECISIONS.md)
 - [Deployment](docs/DEPLOYMENT.md)
-- [Interview guide](docs/INTERVIEW_GUIDE.md)
 - [Progress and known issues](docs/PROGRESS.md)
 
 [MIT licence](LICENSE)
