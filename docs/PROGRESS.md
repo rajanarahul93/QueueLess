@@ -10,6 +10,7 @@
 - **Milestone 7:** accessibility checks on every page, whole-API permission test, load test, production configuration, CI workflow, documentation.
 - **After manual testing:** fixed 11 reported issues, plus double-click walk-ins and phone layout problems found while checking them.
 - **Backend review:** 30 findings, 28 fixed. Realistic-volume benchmark and a test that breaks servers under load. See [BACKEND_REVIEW.md](BACKEND_REVIEW.md).
+- **UI redesign:** one design system based on the queue drawn as a line, applied to every screen, with keyboard shortcuts and patient search at reception.
 
 ## Next
 Ideas, not commitments: SMS or WhatsApp alerts, support for several clinics, a pilot with real consultation times.
