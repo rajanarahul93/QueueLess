@@ -91,7 +91,7 @@ describe('booking', () => {
     expect((await send('the first one')).all).toContain(reply.quickReplies[0]!.label);
   });
 
-  it('says so when only one time is free', async () => {
+  it('says so when only one time or one day is free', async () => {
     const doctor = await addDoctor(h, { name: 'Dr Uma Pillai' });
     const { slots } = (await h.call('GET', `/api/doctors/${doctor.id}/slots?from=2027-01-05&days=1`)).body[0];
     const free = slots.filter((s: { available: boolean }) => s.available);
@@ -106,6 +106,22 @@ describe('booking', () => {
     const near = await talk(patient.cookie).send('book dr pillai tomorrow at 11:00');
     expect(near.all).toContain('There is one free time that day:');
     expect((await send(ask.quickReplies[0]!.text)).all).toContain('at 10:30 am?');
+
+    const visiting = await addDoctor(h, { name: 'Dr Neel Bose' });
+    await h.ctx.db.deleteFrom('availability_rules').where('doctor_id', '=', visiting.id).execute();
+    const hours = (date: string) => ({
+      doctor_id: visiting.id,
+      kind: 'extra' as const,
+      start_at: new Date(at(date, '10:00')),
+      end_at: new Date(at(date, '12:00')),
+      reason: '',
+    });
+    await h.ctx.db.insertInto('schedule_exceptions').values(hours('2027-01-06')).execute();
+    const oneDay = await talk(patient.cookie).send('book dr bose tomorrow');
+    expect(oneDay.all).toBe('Dr Neel Bose has no free times on Tue 5 Jan. Only one day has some:');
+    expect(oneDay.quickReplies.map((r) => r.text)).toEqual(['Wed 6 Jan']);
+    await h.ctx.db.insertInto('schedule_exceptions').values(hours('2027-01-07')).execute();
+    expect((await talk(patient.cookie).send('book dr bose tomorrow')).all).toContain('These days have some:');
   });
 
   it('explains when the slot goes while the patient decides', async () => {

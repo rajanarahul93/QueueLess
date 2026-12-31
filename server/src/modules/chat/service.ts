@@ -344,7 +344,8 @@ async function ask(t: Turn): Promise<Reply> {
   }
 }
 
-async function askDay(t: Turn, message: string | string[]): Promise<Reply> {
+/** `single` replaces the message when only one day has free times. */
+async function askDay(t: Turn, message: string, single = message): Promise<Reply> {
   const days = await freeSlots(t, t.state.doctorId!, t.today, t.settings.maxDaysAhead + 1);
   if (days.length === 0) {
     const name = doctorName(t, t.state.doctorId);
@@ -356,7 +357,7 @@ async function askDay(t: Turn, message: string | string[]): Promise<Reply> {
   }
   return offer(
     t,
-    message,
+    days.length === 1 ? single : message,
     days.slice(0, 4).map((d) => dayLabel(t, d.slots[0]!)),
   );
 }
@@ -370,7 +371,8 @@ async function askTime(t: Turn): Promise<Reply> {
   if (!day) {
     const label = dayLabel(t, `${date}T06:00:00Z`);
     t.state = { ...t.state, date: null };
-    return askDay(t, `${name} has no free times on ${label}. These days have some:`);
+    const none = `${name} has no free times on ${label}.`;
+    return askDay(t, `${none} These days have some:`, `${none} Only one day has some:`);
   }
   if (anyTime) {
     t.state = { ...t.state, date: day.date, startAt: day.slots[0]! };
