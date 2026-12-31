@@ -3,6 +3,7 @@ import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../../core/context.ts';
 import { requireLogin, type App } from '../../core/http.ts';
+import { offInDemo } from '../../core/errors.ts';
 import { consume } from '../../core/rate-limit.ts';
 import * as repo from './repo.ts';
 import * as service from './service.ts';
@@ -93,6 +94,7 @@ export function authRoutes(app: App, ctx: AppContext): void {
       },
     },
     async (req) => {
+      if (ctx.config.publicDemo) throw offInDemo('Changing passwords');
       // Someone at an unlocked computer must not be able to keep guessing.
       await consume(ctx, { bucket: `password:${req.actor.id}`, max: 10, windowMinutes: 15 });
       await ctx.db

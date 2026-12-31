@@ -1,9 +1,9 @@
-import type { User } from '@queueless/shared';
+import { DEMO_PASSWORD, type User } from '@queueless/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api.ts';
-import { HOME, useSession } from '../lib/session.ts';
+import { HOME, useClinic, useSession } from '../lib/session.ts';
 import { useSubmit } from '../lib/submit.ts';
 import { Button, fieldError, FormError, formValues, Input, LinkButton, PageTitle } from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
@@ -52,8 +52,16 @@ function useAuthForm(url: string) {
 
 const linkClass = 'font-bold text-ink underline underline-offset-4';
 
+const DEMO_LOGINS = [
+  ['Patient', 'patient@demo.test'],
+  ['Reception', 'reception@demo.test'],
+  ['Doctor', 'doctor@demo.test'],
+  ['Admin', 'admin@demo.test'],
+] as const;
+
 export function Login() {
   const session = useSession();
+  const clinic = useClinic();
   const { mutation, onSubmit, state } = useAuthForm('/api/auth/login');
   if (session.data && !mutation.isPending && !mutation.isSuccess)
     return <Navigate to={HOME[session.data.role]} replace />;
@@ -70,6 +78,25 @@ export function Login() {
         </>
       }
     >
+      {clinic.data?.publicDemo && (
+        <section aria-labelledby="demo-logins" className="mb-8">
+          <h2 id="demo-logins" className="mb-3 font-bold">
+            Try the demo as
+          </h2>
+          <div className="grid grid-cols-2 gap-3">
+            {DEMO_LOGINS.map(([label, email]) => (
+              <Button
+                key={email}
+                variant="secondary"
+                disabled={mutation.isPending}
+                onClick={() => mutation.mutate({ email, password: DEMO_PASSWORD })}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <FormError error={mutation.error} />
         <Input label="Email" name="email" type="email" autoComplete="username" required />

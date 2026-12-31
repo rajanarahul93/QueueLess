@@ -47,6 +47,15 @@ const SkipLink = () => (
   </a>
 );
 
+function DemoNotice() {
+  if (!useClinic().data?.publicDemo) return null;
+  return (
+    <p className="bg-sunken px-4 py-1.5 text-center text-sm">
+      Public demo, resets regularly. Don’t enter real details.
+    </p>
+  );
+}
+
 /** Who is logged in, on every signed-in page and at every width. */
 function Account({ user }: { user: User }) {
   const logout = useLogout();
@@ -86,6 +95,7 @@ export function PatientLayout({ extras }: { extras?: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <SkipLink />
       <header className="border-b border-line">
+        <DemoNotice />
         <div className="mx-auto flex h-17 max-w-page items-center gap-2 px-4">
           <Brand short={Boolean(user)} />
           <nav aria-label="Main" className="ml-4 hidden gap-1 lg:flex">
@@ -173,6 +183,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, 'patient'> }) {
     <div className="min-h-dvh">
       <SkipLink />
       <header className="border-b border-line">
+        <DemoNotice />
         <div className="mx-auto flex max-w-page flex-wrap items-center gap-x-2 px-4 lg:h-17 lg:flex-nowrap">
           <Brand />
           {NAV[role].length > 1 && (

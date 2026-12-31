@@ -16,7 +16,7 @@ export interface Response<T = any> {
 }
 
 /** A real app on its own PostgreSQL database, with a clock the test controls. */
-export async function createHarness(start = '2027-01-04T03:30:00Z') {
+export async function createHarness(start = '2027-01-04T03:30:00Z', env: Record<string, string> = {}) {
   const database = `qltest_${randomUUID().slice(0, 8)}`;
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
@@ -31,6 +31,7 @@ export async function createHarness(start = '2027-01-04T03:30:00Z') {
     DATABASE_URL: urlFor(database),
     LOG_LEVEL: 'silent',
     PUBLIC_URL: 'http://localhost:8088',
+    ...env,
   });
   const { app, ctx } = await buildApp(config, () => new Date(now));
   await app.ready();

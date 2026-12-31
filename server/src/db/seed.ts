@@ -1,4 +1,4 @@
-import type { AppointmentStatus, QueueStatus } from '@queueless/shared';
+import { DEMO_PASSWORD, type AppointmentStatus, type QueueStatus } from '@queueless/shared';
 import type { Insertable } from 'kysely';
 import { hashPassword } from '../core/crypto.ts';
 import { addDays, addMinutes, localDateOf, toInstant } from '../core/time.ts';
@@ -9,8 +9,6 @@ import { getSettings } from '../modules/settings/service.ts';
 import { DOCTORS, PATIENT_NAMES, REASONS } from './seed-data.ts';
 import type { AppointmentsTable, Db, QueueEntriesTable } from './types.ts';
 
-/** Public demo password. Seeding is refused when APP_ENV is production. */
-export const DEMO_PASSWORD = 'queueless-demo';
 const PHONE = '+91 80 5550 0100';
 const HISTORY_DAYS = 60;
 

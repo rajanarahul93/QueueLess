@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, newPatient, session, STAFF, test } from './helpers.ts';
 
 test('a patient books from the list in two taps, and the confirmation stays only while it is true', async ({
@@ -103,10 +104,38 @@ test('switching off a busy doctor and changing the timezone are refused, with wh
   await refused.getByRole('link', { name: 'working hours' }).click();
   await expect(admin.getByRole('heading', { name: 'Dr Kavita Iyer’s hours' })).toBeVisible();
 
+  const zone = async () => (await (await admin.request.get('/api/clinic')).json()).timezone as string;
+  const before = await zone();
   await admin.goto('/admin/settings');
   await admin.getByLabel('Timezone').selectOption('Europe/London');
   await admin.getByRole('button', { name: 'Save settings' }).click();
   await expect(admin.getByRole('alert')).toContainText('Settings were not saved');
-  await expect(admin.getByRole('alert')).toContainText('Choose Asia/Kolkata again');
-  expect((await (await admin.request.get('/api/clinic')).json()).timezone).toBe('Asia/Kolkata');
+  await expect(admin.getByRole('alert')).toContainText(`Choose ${before} again`);
+  expect(await zone()).toBe(before);
+});
+
+test('a public demo says so on every page and logs each role in with one click', async ({ browser }) => {
+  for (const [role, path] of [
+    ['Patient', '/visits'],
+    ['Reception', '/reception'],
+    ['Doctor', '/consulting'],
+    ['Admin', '/admin'],
+  ] as const) {
+    const page = await session(browser, null, { mobile: role === 'Patient' });
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+    await expect(page.getByText(/Public demo/)).toHaveCount(0);
+    // The test clinic is not public, so its answer is changed here. The logins are real.
+    await page.route('/api/clinic', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), publicDemo: true } });
+    });
+    await page.reload();
+    await expect(page.getByText('Public demo, resets regularly. Don’t enter real details.')).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    await page.getByRole('region', { name: 'Try the demo as' }).getByRole('button', { name: role }).click();
+    await expect(page).toHaveURL(path);
+    await expect(page.getByText(/Public demo/)).toBeVisible();
+  }
 });

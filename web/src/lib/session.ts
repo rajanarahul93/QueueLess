@@ -1,4 +1,4 @@
-import type { Role, Settings, User } from '@queueless/shared';
+import type { ClinicInfo, Role, User } from '@queueless/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.ts';
 import { useSubmit } from './submit.ts';
@@ -12,7 +12,7 @@ export function useSession() {
 }
 
 export function useClinic() {
-  return useQuery({ queryKey: ['clinic'], queryFn: () => api.get<Settings>('/api/clinic'), staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: ['clinic'], queryFn: () => api.get<ClinicInfo>('/api/clinic'), staleTime: 5 * 60_000 });
 }
 
 export const useTimezone = () => useClinic().data?.timezone ?? 'Asia/Kolkata';

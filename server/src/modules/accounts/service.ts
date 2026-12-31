@@ -1,7 +1,7 @@
 import type { AuditEntry, ResetLink, Role, User } from '@queueless/shared';
 import type { Op } from '../../core/context.ts';
 import { audit } from '../../core/audit.ts';
-import { conflict, notFound } from '../../core/errors.ts';
+import { conflict, notFound, offInDemo } from '../../core/errors.ts';
 import { createResetLink } from '../auth/service.ts';
 import * as authRepo from '../auth/repo.ts';
 
@@ -38,6 +38,7 @@ export async function updateUser(
   userId: string,
   input: { fullName: string; phone?: string; isActive: boolean },
 ): Promise<User> {
+  if (op.config.publicDemo && !input.isActive) throw offInDemo('Switching off accounts');
   if (userId === op.actor.id && !input.isActive) {
     throw conflict('self_deactivate', 'You cannot deactivate your own account.');
   }
@@ -85,6 +86,7 @@ async function requireNoUpcoming(op: Op, userId: string): Promise<void> {
 }
 
 export async function issueResetLink(op: Op, userId: string): Promise<ResetLink> {
+  if (op.config.publicDemo) throw offInDemo('Issuing reset links');
   const row = await authRepo.findById(op.db, userId);
   if (!row) throw notFound('That user');
   await audit(op, { action: 'user.reset_link_issued', entityType: 'user', entityId: userId });

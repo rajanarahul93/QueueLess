@@ -101,6 +101,10 @@ export const Settings = z.object({
 });
 export type Settings = z.infer<typeof Settings>;
 
+/** What everyone may read. A public demo shows a notice and one-click logins. */
+export const ClinicInfo = Settings.extend({ publicDemo: z.boolean() });
+export type ClinicInfo = z.infer<typeof ClinicInfo>;
+
 // ---- Doctors ----
 export const Doctor = z.object({
   id,

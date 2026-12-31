@@ -28,3 +28,6 @@ export const QUEUE_TRANSITIONS: Record<QueueStatus, readonly QueueStatus[]> = {
 export function canTransition<S extends string>(machine: Record<S, readonly S[]>, from: S, to: S): boolean {
   return machine[from].includes(to);
 }
+
+/** The demo accounts' password, public on purpose. Production refuses to create these accounts. */
+export const DEMO_PASSWORD = 'queueless-demo';
