@@ -35,36 +35,49 @@ export async function listDoctorCards(op: Op): Promise<DoctorCard[]> {
   const doctors = await repo.listDoctors(op.db, { activeOnly: true });
   const today = localDateOf(op.now, settings.timezone);
   const last = addDays(today, settings.maxDaysAhead);
-  const calendars = await repo.loadCalendars(op.db, doctors, today, last, settings.timezone);
-  return doctors.map((doctor) => {
-    let nextSlot: string | null = null;
-    for (let date = today; date <= last && !nextSlot; date = addDays(date, 1)) {
-      const slot = slotsOn(calendars.get(doctor.id)!, date, settings.timezone, op.now, settings.minNoticeMinutes).find(
-        (s) => s.available,
-      );
-      nextSlot = slot?.startAt.toISOString() ?? null;
+  const nextSlots = new Map<string, string>();
+  // A week at a time, because most doctors have a free slot soon and a month of bookings is a lot to load.
+  for (let from = today; from <= last && nextSlots.size < doctors.length; from = addDays(from, 7)) {
+    const to = [addDays(from, 6), last].sort()[0]!;
+    const pending = doctors.filter((d) => !nextSlots.has(d.id));
+    const calendars = await repo.loadCalendars(op.db, pending, from, to, settings.timezone);
+    for (const { id } of pending) {
+      for (let date = from; date <= to && !nextSlots.has(id); date = addDays(date, 1)) {
+        const slots = slotsOn(calendars.get(id)!, date, settings.timezone, op.now, settings.minNoticeMinutes);
+        const free = slots.find((s) => s.available);
+        if (free) nextSlots.set(id, free.startAt.toISOString());
+      }
     }
-    return { ...doctor, nextSlot };
-  });
+  }
+  return doctors.map((doctor) => ({ ...doctor, nextSlot: nextSlots.get(doctor.id) ?? null }));
 }
 
 export async function listSlots(op: Op, doctorId: string, from: string | undefined, days: number): Promise<DaySlots[]> {
-  const settings = await getSettings(op.db);
   const doctor = await getDoctor(op, doctorId, true);
+  return (await listSlotsFor(op, [doctor], from, days)).get(doctorId)!;
+}
+
+/** The same for several doctors at once, with one set of queries. */
+export async function listSlotsFor(
+  op: Op,
+  doctors: { id: string; slotMinutes: number }[],
+  from: string | undefined,
+  days: number,
+): Promise<Map<string, DaySlots[]>> {
+  const settings = await getSettings(op.db);
   const today = localDateOf(op.now, settings.timezone);
   const first = from && from > today ? from : today;
   const last = [addDays(first, days - 1), addDays(today, settings.maxDaysAhead)].sort()[0]!;
-  const calendars = await repo.loadCalendars(op.db, [doctor], first, last, settings.timezone);
-  const result: DaySlots[] = [];
-  for (let date = first; date <= last; date = addDays(date, 1)) {
-    const slots = slotsOn(
-      calendars.get(doctorId)!,
-      date,
-      settings.timezone,
-      op.now,
-      noticeFor(op, settings.minNoticeMinutes),
-    );
-    result.push({ date, slots: slots.map((s) => ({ startAt: s.startAt.toISOString(), available: s.available })) });
+  const calendars = await repo.loadCalendars(op.db, doctors, first, last, settings.timezone);
+  const notice = noticeFor(op, settings.minNoticeMinutes);
+  const result = new Map<string, DaySlots[]>();
+  for (const { id } of doctors) {
+    const list: DaySlots[] = [];
+    for (let date = first; date <= last; date = addDays(date, 1)) {
+      const slots = slotsOn(calendars.get(id)!, date, settings.timezone, op.now, notice);
+      list.push({ date, slots: slots.map((s) => ({ startAt: s.startAt.toISOString(), available: s.available })) });
+    }
+    result.set(id, list);
   }
   return result;
 }
@@ -277,6 +290,9 @@ export async function addException(
   const startAt = toInstant(input.date, input.start, timezone);
   const endAt = toInstant(input.date, input.end, timezone);
   if (endAt <= op.now) throw invalid('in_past', 'Choose a time that has not passed.');
+  // The clocks skip an hour on one night a year in some places.
+  if (endAt <= startAt)
+    throw invalid('no_such_time', 'That time does not exist on this day, because the clocks change.');
   await op.db
     .insertInto('schedule_exceptions')
     .values({ doctor_id: doctorId, kind: input.kind, start_at: startAt, end_at: endAt, reason: input.reason })
@@ -290,9 +306,6 @@ export async function addException(
   });
   await announce(op, doctorId);
   return getSchedule(op, doctorId);
-  // The clocks skip an hour on one night a year in some places.
-  if (endAt <= startAt)
-    throw invalid('no_such_time', 'That time does not exist on this day, because the clocks change.');
 }
 
 export async function removeException(op: Op, doctorId: string, id: string, confirm: boolean): Promise<DoctorSchedule> {

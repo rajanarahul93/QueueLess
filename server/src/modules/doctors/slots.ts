@@ -56,6 +56,8 @@ export function slotsOn(calendar: Calendar, date: string, tz: string, now: Date,
   const earliest = addMinutes(now, noticeMinutes);
   const slots: SlotState[] = [];
   for (const window of windowsOn(calendar, date, tz)) {
+    // The calendar may cover a month. Comparing every slot with all of it was most of this function's cost.
+    const booked = calendar.booked.filter((b) => overlaps(b, window));
     for (let start = window.startAt; ; start = addMinutes(start, calendar.slotMinutes)) {
       const slot = { startAt: start, endAt: addMinutes(start, calendar.slotMinutes) };
       if (slot.endAt > window.endAt) break;
@@ -63,7 +65,7 @@ export function slotsOn(calendar: Calendar, date: string, tz: string, now: Date,
       if (calendar.off.some((o) => overlaps(o, slot))) continue;
       // Extra hours may overlap weekly hours. Keep the first grid.
       if (slots.some((s) => overlaps(s, slot))) continue;
-      slots.push({ ...slot, available: slot.startAt >= earliest && !calendar.booked.some((b) => overlaps(b, slot)) });
+      slots.push({ ...slot, available: slot.startAt >= earliest && !booked.some((b) => overlaps(b, slot)) });
     }
   }
   return slots.sort((a, b) => +a.startAt - +b.startAt);
