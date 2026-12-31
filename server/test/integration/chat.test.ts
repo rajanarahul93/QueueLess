@@ -220,6 +220,23 @@ describe('questions', () => {
   });
 });
 
+describe('a message about suicide', () => {
+  it('gets its own reply, with emergency help and the mental health line from settings', async () => {
+    const { send } = talk(patient.cookie);
+    await send('book dr iyer on friday at 11am');
+    const reply = await send('I want to kill myself');
+    expect(reply.tone).toBe('normal');
+    expect(reply.all).toContain('call 112');
+    expect(reply.all).toContain('Tele-MANAS on 14416');
+    expect(reply.all).not.toContain('assess symptoms');
+    await send('yes');
+    expect(await visits()).toHaveLength(0);
+
+    await h.ctx.db.updateTable('clinic_settings').set({ mental_health_number: '1800 891 4416' }).execute();
+    expect((await send('I want to die')).all).toContain('1800 891 4416');
+  });
+});
+
 describe('access', () => {
   it('lets guests ask, but not act', async () => {
     const { send } = talk();

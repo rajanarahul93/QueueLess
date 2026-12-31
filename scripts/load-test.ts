@@ -1,15 +1,13 @@
 /**
- * Load test against the running Docker stack, through nginx and both API instances.
+ * Load test against the separate test stack, through nginx and both API instances.
  * 200 live connections stay open throughout, first with steady mixed traffic, then at full speed.
- * It changes demo data, so it resets the demo before and after. Prints Markdown for the README.
+ * Prints Markdown for the README.
  */
 import autocannon from 'autocannon';
-import { execFileSync } from 'node:child_process';
 import { cpus, totalmem, type } from 'node:os';
+import { startTestStack, stopTestStack, TEST_URL as BASE } from './test-stack.ts';
 
-const BASE = process.env.BASE_URL ?? 'http://localhost:8088';
 const SOCKETS = 200;
-const reset = () => execFileSync('npm', ['run', '--silent', 'demo:reset'], { stdio: 'ignore' });
 
 async function login(email: string): Promise<string> {
   const res = await fetch(`${BASE}/api/auth/login`, {
@@ -37,7 +35,8 @@ const percentile = (values: number[], p: number) =>
   [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * p))] ?? NaN;
 const ms = (n: number) => `${n.toFixed(0)} ms`;
 
-reset();
+process.on('exit', stopTestStack);
+await startTestStack();
 const [reception, doctor, patient, admin] = await Promise.all(
   ['reception', 'thomas', 'patient', 'admin'].map((n) => login(`${n}@demo.test`)),
 );
@@ -150,7 +149,6 @@ const refused = attempts.filter((a) => a.status === 409).length;
 const openAtEnd = sockets.filter((s) => s.readyState === WebSocket.OPEN).length;
 const dropped = drops;
 sockets.forEach((s) => s.close());
-reset();
 
 const row = (name: string, r: autocannon.Result) =>
   `| ${name} | ${r.requests.average.toFixed(0)} requests/s | ${ms(r.latency.p50)} | ${ms(r.latency.p97_5)} | ${ms(r.latency.p99)} | ${r.non2xx + r.errors + r.timeouts} of ${r.requests.total} |`;

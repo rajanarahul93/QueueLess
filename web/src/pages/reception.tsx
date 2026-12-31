@@ -91,6 +91,7 @@ function WalkInDialog({
         <Input
           label="Patient name"
           name="patientName"
+          data-autofocus // The doctor above is already filled in.
           required
           minLength={2}
           autoComplete="off"
@@ -265,7 +266,7 @@ function ConfirmDialog({
           >
             {missed ? 'Mark no-show' : 'Remove from queue'}
           </Button>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" data-autofocus onClick={onClose}>
             Keep in queue
           </Button>
         </div>

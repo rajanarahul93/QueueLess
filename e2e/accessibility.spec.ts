@@ -2,8 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, session, STAFF, test } from './helpers.ts';
 
 const PAGES: [string | null, string[]][] = [
-  [null, ['/', '/doctors', '/login', '/signup', '/display', '/nowhere']],
-  [STAFF.patient, ['/visits', '/doctors', '/reception']],
+  [null, ['/', '/doctors', '/login', '/signup', '/reset#example', '/display', '/nowhere']],
+  [STAFF.patient, ['/visits', '/doctors', '/doctors/:first', '/check-in', '/reception']],
   [STAFF.reception, ['/reception']],
   [STAFF.sameer, ['/consulting', '/schedule']],
   [STAFF.admin, ['/admin', '/admin/doctors', '/admin/staff', '/admin/settings', '/admin/audit']],
@@ -17,9 +17,11 @@ for (const [email, paths] of PAGES) {
       const page = await session(browser, email, { mobile });
       // Measure colours at rest, not halfway through a fade.
       await page.emulateMedia({ reducedMotion: 'reduce' });
+      const [doctor] = (await (await page.request.get('/api/doctors')).json()) as { id: string }[];
       for (const path of paths) {
-        await page.goto(path);
-        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await page.goto(path.replace(':first', doctor!.id));
+        await expect(page.getByRole('heading', { level: 1 }).or(page.getByText('Scan the code in'))).toBeVisible();
+        if (path.endsWith(':first')) await expect(page.getByRole('group', { name: 'Day', exact: true })).toBeVisible();
         await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
         const { violations } = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

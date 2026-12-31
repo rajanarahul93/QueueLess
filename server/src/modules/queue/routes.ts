@@ -21,10 +21,10 @@ import * as service from './service.ts';
 export function queueRoutes(app: App, ctx: AppContext): void {
   const tags = ['Queue'];
   const params = z.object({ id });
-  const reception = { preHandler: requireRole('receptionist') };
-  const doctor = { preHandler: requireRole('doctor') };
-  const either = { preHandler: requireRole('receptionist', 'doctor') };
-  const patient = { preHandler: requireRole('patient') };
+  const reception = { onRequest: requireRole('receptionist') };
+  const doctor = { onRequest: requireRole('doctor') };
+  const either = { onRequest: requireRole('receptionist', 'doctor') };
+  const patient = { onRequest: requireRole('patient') };
 
   app.get(
     '/api/queues',

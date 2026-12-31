@@ -51,7 +51,7 @@ function CancelDialog({ visit, onClose }: { visit: Appointment; onClose: () => v
           <Button variant="danger" busy={cancel.isPending} onClick={() => cancel.mutate()}>
             Cancel visit
           </Button>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" data-autofocus onClick={onClose}>
             Keep it
           </Button>
         </div>
@@ -96,7 +96,7 @@ export function Visits() {
               {upcoming.map((v) => (
                 <li key={v.id} className="rounded-panel border border-line bg-surface p-5">
                   <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-                    <div>
+                    <div className="sm:w-52">
                       <p className="text-xl font-semibold">{time(v.startAt, tz)}</p>
                       <p className="font-medium text-muted">{day(v.startAt, tz)}</p>
                     </div>

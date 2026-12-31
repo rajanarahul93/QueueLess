@@ -55,9 +55,9 @@ export function TicketCard({ tracking: t }: { tracking: Tracking }) {
     <article
       key={look.tone}
       aria-label={`Token ${t.token}`}
-      className={`ticket mx-auto w-full max-w-md rounded-3xl transition-colors duration-500 ${TONE[look.tone]}`}
+      className={`mx-auto w-full max-w-md rounded-3xl transition-colors duration-500 ${TONE[look.tone]}`}
     >
-      <div className="px-6 pt-7 text-center sm:px-8" style={{ minHeight: '15rem' }}>
+      <div className="px-6 pt-7 pb-5 text-center sm:px-8" style={{ minHeight: '15rem' }}>
         <p className="text-sm font-medium">Your token</p>
         <p className="token mt-1 text-7xl leading-none sm:text-8xl">{t.token}</p>
         <div aria-live="polite" aria-atomic="true" className="mt-5">
@@ -65,7 +65,13 @@ export function TicketCard({ tracking: t }: { tracking: Tracking }) {
           <p className="mt-1 text-balance">{look.body}</p>
         </div>
       </div>
-      <div aria-hidden className="mx-6 border-t-2 border-dashed border-current opacity-30" />
+      {/* The tear line, with a notch cut from each edge in the page's own colour. */}
+      <div
+        aria-hidden
+        className="relative px-6 before:absolute before:top-1/2 before:left-0 before:size-5.5 before:-translate-1/2 before:rounded-full before:bg-canvas after:absolute after:top-1/2 after:right-0 after:size-5.5 after:translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:bg-canvas"
+      >
+        <div className="border-t-2 border-dashed border-current opacity-30" />
+      </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-4 px-6 pt-5 pb-7 sm:px-8">
         {t.status === 'waiting' && (
           <div>
@@ -76,7 +82,7 @@ export function TicketCard({ tracking: t }: { tracking: Tracking }) {
         )}
         <div>
           <dt className="text-sm">Now serving</dt>
-          <dd className="token text-2xl">{t.nowServing ?? 'Nobody yet'}</dd>
+          <dd className="token text-2xl">{t.nowServing ?? 'Nobody right now'}</dd>
         </div>
         <div className="col-span-2">
           <dt className="sr-only">Doctor</dt>

@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
@@ -6,6 +6,10 @@ import { App } from './app.tsx';
 import { ApiError } from './lib/api.ts';
 import './styles.css';
 import { ErrorState } from './ui/kit.tsx';
+
+// By default a "busy" state reaches the screen one timer tick later, and a fast double click gets in before the button
+// is disabled. A microtask runs before the browser can deliver the second click.
+notifyManager.setScheduler(queueMicrotask);
 
 const client = new QueryClient({
   defaultOptions: {

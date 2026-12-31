@@ -255,24 +255,36 @@ export function FormError({ error }: { error: unknown }) {
   );
 }
 
-/** Uses the native dialog, which traps focus, closes on Escape and restores focus. */
+/**
+ * Uses the native dialog, which traps focus, closes on Escape and restores focus.
+ * Focus starts on the element marked data-autofocus (the safe choice in a confirmation), else the first field,
+ * else the dialog itself. Never on Close, where typing would be lost and Enter would dismiss it.
+ */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      const start =
+        dialog.querySelector<HTMLElement>('[data-autofocus]') ??
+        dialog.querySelector<HTMLElement>('input:enabled, select:enabled, textarea:enabled') ??
+        dialog;
+      start.focus();
+    }
     return () => dialog?.close();
   }, []);
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
       }}
-      className="m-auto max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-panel bg-surface p-6 text-ink shadow-xl open:animate-rise"
+      className="m-auto max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-panel bg-surface p-6 text-ink shadow-xl outline-none open:animate-rise"
     >
       <header className="mb-4 flex items-start justify-between gap-4">
         <h2 id={id} className="text-xl font-semibold">

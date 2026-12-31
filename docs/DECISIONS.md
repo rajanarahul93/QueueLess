@@ -175,6 +175,11 @@ The chatbot has no booking logic of its own, so permissions, limits and the doub
 ### Urgent symptoms are checked first
 Before anything else, a message that may describe an emergency gets the emergency number, and any pending change is dropped. The word list prefers false alarms to missed ones, but it is a word list and cannot recognise every emergency.
 
+### Suicide and self-harm get their own reply
+A short, calm message gives the emergency number for immediate danger and Tele-MANAS (14416), India's free mental health line. Both numbers are clinic settings, and only phone numbers are accepted.
+- **Why:** the general emergency reply is cold and offers nobody to talk to. This one is not shown in the red alarm style.
+- **Limit:** like the emergency check, it is a word list and will miss some messages.
+
 ### What is kept
 Only the conversation's current details, for 30 minutes. Typed text is never stored or logged.
 
@@ -207,3 +212,10 @@ One would handle the load. Two show that nothing depends on a single server's me
 
 ### Production adds HTTPS in front
 Caddy handles certificates. nginx accepts the visitor's address from the proxy only in the production configuration. Otherwise a visitor could fake their address and avoid the rate limits.
+
+## Testing
+
+### Browser and load tests have their own stack
+`scripts/test-stack.ts` starts a separate Compose project with its own ports, volume and a database named `queueless_test`. The app reports that mark on `/health/ready`, and the tests stop if it is missing.
+- **Why:** they once shared the demo database, so a test run ended demo sessions and left test records on the waiting-room screen.
+- **Rejected:** cleaning up after each test, which still disturbs the demo while tests run and fails if a run is interrupted.

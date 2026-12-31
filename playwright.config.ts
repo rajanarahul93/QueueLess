@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
+import { TEST_URL } from './scripts/test-stack.ts';
 
-/** Runs against the full Docker Compose stack: nginx, two API instances and PostgreSQL. */
+/** Runs against its own full Docker Compose stack: nginx, two API instances and PostgreSQL. */
 export default defineConfig({
   testDir: 'e2e',
   globalSetup: './e2e/global-setup.ts',
@@ -12,7 +13,7 @@ export default defineConfig({
   expect: { timeout: 8_000 },
   reporter: [['list']],
   use: {
-    baseURL: process.env.BASE_URL ?? 'http://localhost:8088',
+    baseURL: TEST_URL,
     ...devices['Desktop Chrome'],
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',

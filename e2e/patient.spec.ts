@@ -3,6 +3,13 @@ import { expect, newPatient, PASSWORD, session, STAFF, test } from './helpers.ts
 test('a new patient signs up, books, moves and cancels a visit', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/doctors');
+  // A page opened from far down a list still starts at the top.
+  await page
+    .getByRole('link', { name: /^See times for/ })
+    .last()
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: /^Book Dr/ })).toBeInViewport();
+  await page.goBack();
   await page.getByLabel('Search').fill('paediatrics');
   await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1);
   await page.getByRole('link', { name: 'See times for Dr Sameer Khan' }).click();
@@ -16,7 +23,7 @@ test('a new patient signs up, books, moves and cancels a visit', async ({ page }
 
   // Signing up returns to the doctor they were booking.
   await expect(page.getByRole('heading', { name: 'Book Dr Sameer Khan' })).toBeVisible();
-  const days = page.getByRole('group', { name: 'Day' }).getByRole('radio').and(page.locator(':enabled'));
+  const days = page.getByRole('group', { name: 'Day', exact: true }).getByRole('radio').and(page.locator(':enabled'));
   const slots = page
     .getByRole('group', { name: /^Time on/ })
     .getByRole('radio')
@@ -35,6 +42,7 @@ test('a new patient signs up, books, moves and cancels a visit', async ({ page }
   await expect(page.getByText(/^Moved to/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Keep it' })).toBeFocused();
   await page.getByRole('button', { name: 'Cancel visit' }).click();
   await expect(page.getByText('No upcoming visits')).toBeVisible();
   await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
@@ -85,6 +93,19 @@ test('pages for other roles are refused, and guests are sent to log in and back'
   await guest.getByRole('button', { name: 'Log in' }).click();
   await expect(guest.getByRole('alert')).toHaveText('Email or password is incorrect.');
   await guest.getByLabel('Password').fill(PASSWORD);
+  const live = guest.waitForEvent('websocket');
   await guest.getByRole('button', { name: 'Log in' }).click();
   await expect(guest).toHaveURL(/\/visits$/);
+
+  // Without a reload, the header belongs to the patient and the live connection is opened again as them.
+  const header = guest.getByRole('banner');
+  await expect(header.getByRole('button', { name: 'Log out' })).toBeVisible();
+  await expect(header.getByRole('button', { name: /^Notifications/ })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'My visits' })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'Log in' })).toBeHidden();
+  await live;
+
+  await header.getByRole('button', { name: 'Log out' }).click();
+  await expect(header.getByRole('link', { name: 'Log in' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Log out' })).toBeHidden();
 });

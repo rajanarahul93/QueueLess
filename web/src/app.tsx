@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router';
+import { lazy, Suspense, useLayoutEffect } from 'react';
+import { Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { Login, ResetPassword, Signup } from './pages/auth.tsx';
 import { BookVisit, Doctors } from './pages/doctors.tsx';
 import { Home, NotFound } from './pages/home.tsx';
@@ -28,6 +28,12 @@ const AdminSettings = lazy(() => import('./pages/admin-settings.tsx').then((m) =
 
 export function App() {
   const session = useSession();
+  const { pathname } = useLocation();
+  const arrived = useNavigationType();
+  // A new page starts at the top. Going back keeps the place the browser remembers.
+  useLayoutEffect(() => {
+    if (arrived !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, arrived]);
   useLiveUpdates(session.isPending ? undefined : (session.data?.id ?? null));
   return (
     <>

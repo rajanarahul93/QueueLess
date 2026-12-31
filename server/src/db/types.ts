@@ -9,6 +9,7 @@ export interface ClinicSettingsTable {
   address: string;
   phone: string;
   emergency_number: string;
+  mental_health_number: Generated<string>;
   timezone: string;
   opening_hours: string;
   parking_info: string;

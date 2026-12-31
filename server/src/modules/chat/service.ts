@@ -116,6 +116,16 @@ async function respond(t: Turn, text: string): Promise<Reply> {
 
   if (u.urgent) {
     reset(t); // Nothing should be left waiting for a "yes".
+    if (u.crisis) {
+      return say(
+        [
+          `I’m sorry things are this hard. You don’t have to face this alone. If anyone is in danger or hurt right now, call ${settings.emergencyNumber}, or tell clinic staff if you are here.`,
+          `You can also talk to someone now, day or night, by calling Tele-MANAS on ${settings.mentalHealthNumber}. It is free.`,
+        ],
+        [],
+        // Not the red alarm style, which would feel harsh here.
+      );
+    }
     return say(
       [
         `This may be an emergency. Call ${settings.emergencyNumber} now, or tell clinic staff straight away if you are at the clinic.`,

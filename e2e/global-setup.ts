@@ -1,6 +1,7 @@
-import { execFileSync } from 'node:child_process';
+import { startTestStack, stopTestStack } from '../scripts/test-stack.ts';
 
-/** Every run starts from the same demo clinic. */
-export default function globalSetup(): void {
-  execFileSync('npm', ['run', '--silent', 'demo:reset'], { stdio: 'inherit' });
+/** Every run starts from the same fictional clinic, in a database used only for tests. */
+export default async function globalSetup() {
+  await startTestStack();
+  return stopTestStack;
 }

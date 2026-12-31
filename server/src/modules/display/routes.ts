@@ -4,7 +4,7 @@ import { mutate, readOp, requireRole, type App } from '../../core/http.ts';
 import * as service from './service.ts';
 
 export function displayRoutes(app: App, ctx: AppContext): void {
-  const admin = { preHandler: requireRole('admin') };
+  const admin = { onRequest: requireRole('admin') };
   app.get(
     '/api/display',
     { schema: { tags: ['Display'], summary: 'Waiting-room board, tokens only', response: { 200: DisplayBoard } } },

@@ -12,7 +12,7 @@ export function settingsRoutes(app: App, ctx: AppContext): void {
   app.put(
     '/api/clinic',
     {
-      preHandler: requireRole('admin'),
+      onRequest: requireRole('admin'),
       schema: { tags: ['Clinic'], summary: 'Update clinic settings', body: Settings, response: { 200: Settings } },
     },
     (req, reply) => mutate(ctx, req, reply, (op) => updateSettings(op, req.body)),

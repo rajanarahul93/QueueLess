@@ -35,8 +35,10 @@ function useAuthForm(url: string) {
   const mutation = useMutation({
     mutationFn: (values: Record<string, string>) => api.post<User>(url, values),
     onSuccess: (user) => {
-      client.clear();
+      // Update the user in place: the header and live connection are watching this entry. Clearing the whole
+      // cache would detach them, and they would go on showing a guest.
       client.setQueryData(['me'], user);
+      client.removeQueries({ type: 'inactive' });
       navigate(from ?? HOME[user.role], { replace: true });
     },
   });
@@ -52,7 +54,8 @@ const linkClass = 'font-semibold text-brand-700 underline underline-offset-4';
 export function Login() {
   const session = useSession();
   const { mutation, onSubmit, state } = useAuthForm('/api/auth/login');
-  if (session.data && !mutation.isSuccess) return <Navigate to={HOME[session.data.role]} replace />;
+  if (session.data && !mutation.isPending && !mutation.isSuccess)
+    return <Navigate to={HOME[session.data.role]} replace />;
   return (
     <AuthCard
       title="Log in"
@@ -140,11 +143,14 @@ export function Signup() {
 }
 
 export function ResetPassword() {
+  const client = useQueryClient();
   const navigate = useNavigate();
   const [token] = useState(() => window.location.hash.slice(1));
   const mutation = useMutation({
     mutationFn: (password: string) => api.post('/api/auth/reset', { token, password }),
-    onSuccess: () => {
+    onSuccess: async () => {
+      // The server ends that person's sessions, which may include the one in this browser.
+      await client.invalidateQueries({ queryKey: ['me'] });
       toast('Password saved. You can log in now.');
       navigate('/login', { replace: true });
     },

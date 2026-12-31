@@ -5,7 +5,7 @@ import { mutate, readOp, requireRole, type App } from '../../core/http.ts';
 import * as service from './service.ts';
 
 export function notificationRoutes(app: App, ctx: AppContext): void {
-  const patient = { preHandler: requireRole('patient') };
+  const patient = { onRequest: requireRole('patient') };
   app.get(
     '/api/notifications',
     {

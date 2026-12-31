@@ -52,7 +52,7 @@ export function SlotPicker({
     <div className="flex flex-col gap-5">
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">Day</legend>
-        <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 py-1">
+        <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pt-1 pb-4">
           {query.data.map((d) => (
             <label
               key={d.date}
