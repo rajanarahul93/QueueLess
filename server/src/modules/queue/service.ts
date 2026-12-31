@@ -387,7 +387,7 @@ export async function getQueues(op: Op, doctorId?: string): Promise<DoctorQueue[
     date,
     doctors.map((d) => d.id),
   );
-  const booked = await listAppointments(op.db, { date, bookedOnly: true });
+  const booked = await listAppointments(op.db, { date, bookedOnly: true, ...(doctorId ? { doctorId } : {}) });
   const queues = doctors.map((doctor): DoctorQueue => {
     const mine = rows.filter((e) => e.doctor_id === doctor.id);
     const current = mine.find((e) => e.status === 'called' || e.status === 'in_consultation');

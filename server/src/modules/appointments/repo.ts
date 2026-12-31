@@ -47,7 +47,8 @@ export async function listAppointments(
   db: Db,
   filter: { patientId?: string; doctorId?: string; date?: string; needsRescheduleAfter?: Date; bookedOnly?: boolean },
 ): Promise<Appointment[]> {
-  let query = base(db).limit(200);
+  // One day is already bounded by doctors and slots, and cutting it short would hide patients from reception.
+  let query = base(db).limit(filter.date ? 5000 : 200);
   if (filter.patientId) query = query.where('a.patient_id', '=', filter.patientId);
   if (filter.doctorId) query = query.where('a.doctor_id', '=', filter.doctorId);
   if (filter.date) query = query.where('a.service_date', '=', filter.date);
